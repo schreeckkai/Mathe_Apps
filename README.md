@@ -13,6 +13,7 @@ Diese Sammlung enthält eigenständige browserbasierte Lernanwendungen für den 
 | Ober- und Untersummen | Summen und Endbestände mit grafischer Hilfe und erklärtem Rechenweg bearbeiten | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Ober_und_Untersumme.html) |
 | Untersumme U₄ und Bestand | Gezieltes Training zur Untersumme mit vier Teilintervallen und zur Bestandsberechnung | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/U_4_Berechnung_Uebung.html) |
 | Wasserhahn-Modell | Den Zusammenhang zwischen Änderungsrate und Bestand veranschaulichen | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Wasserzuleitung.html) |
+| Biquadratische Gleichungen | Substitution t = x² mit synchronisierten Graphen, Spur-Animation und Rechenweg | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Biquadratische_Gleichungen_Substitution.html) |
 
 ## Didaktische Idee
 
@@ -30,7 +31,7 @@ Die Apps benötigen kein eigenes Benutzerkonto. Die Links können als Ressource 
 
 ## Technischer Aufbau
 
-Die fünf Anwendungen liegen als eigenständige HTML-Dateien mit CSS und JavaScript vor. Je nach App kommen externe Bibliotheken für Gestaltung oder mathematische Darstellung zum Einsatz. Die Veröffentlichung erfolgt über GitHub Pages; für externe Ressourcen wird eine Internetverbindung benötigt.
+Die Anwendungen liegen als eigenständige HTML-Dateien mit CSS und JavaScript vor. Je nach App kommen externe Bibliotheken für Gestaltung oder mathematische Darstellung zum Einsatz. Die Veröffentlichung erfolgt über GitHub Pages; für externe Ressourcen wird eine Internetverbindung benötigt.
 
 Die Sammlung ist kein einheitlicher App-Generator. Änderungen an gemeinsamen Gestaltungsideen müssen derzeit gegebenenfalls in mehreren Dateien vorgenommen werden.
 

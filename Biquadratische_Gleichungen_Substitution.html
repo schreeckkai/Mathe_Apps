@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biquadratische Gleichungen: Substitution verstehen</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0d13;
+            color: #e8ecf4;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .wrap { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+        h1 { font-size: 1.45rem; }
+        .subtitle { color: #93a0b8; font-size: 0.9rem; margin-top: 4px; }
+
+        .panel {
+            background: #141926;
+            border: 1px solid #242e42;
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .muted { color: #93a0b8; }
+        .small { font-size: 0.8rem; }
+        .math { font-family: Georgia, 'Times New Roman', serif; font-style: italic; }
+
+        .section-label {
+            color: #93a0b8; font-size: 0.72rem; font-weight: 600;
+            text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px;
+        }
+
+        /* Presets */
+        .presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .preset {
+            font-size: 0.75rem; padding: 6px 12px; border-radius: 999px;
+            border: 1px solid #242e42; background: transparent; color: #e8ecf4;
+            cursor: pointer; transition: all 0.15s;
+        }
+        .preset:hover { border-color: #5bc0e8; }
+        .preset.active { border-color: #5bc0e8; background: rgba(91,192,232,0.12); color: #5bc0e8; }
+
+        /* Slider */
+        .sliders { display: grid; grid-template-columns: 1fr; gap: 10px; }
+        @media (min-width: 700px) { .sliders { grid-template-columns: 1fr 1fr 1fr; gap: 24px; } }
+        .slider-row { display: flex; align-items: center; gap: 10px; }
+        .slider-row .math { font-weight: 700; width: 18px; color: #5bc0e8; }
+        .slider-row input[type="range"] { flex: 1; accent-color: #5bc0e8; cursor: pointer; }
+        .slider-row .val { min-width: 46px; text-align: right; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+
+        .warn {
+            display: none; margin-top: 10px; padding: 8px 12px; border-radius: 8px;
+            background: rgba(255,107,107,0.1); color: #ff6b6b; font-size: 0.8rem;
+        }
+
+        /* Laufender Punkt */
+        .anim-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+        #btn-play {
+            font-size: 0.85rem; font-weight: 600; padding: 8px 16px; border-radius: 8px;
+            background: rgba(91,192,232,0.15); color: #5bc0e8; border: 1px solid #5bc0e8;
+            cursor: pointer; white-space: nowrap;
+        }
+        #btn-play.playing { background: rgba(255,107,107,0.15); color: #ff6b6b; border-color: #ff6b6b; }
+        #slider-x { flex: 1; min-width: 180px; accent-color: #ffffff; cursor: pointer; }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .chip { font-size: 0.75rem; padding: 4px 10px; border-radius: 6px; }
+        .chip.cx { background: rgba(91,192,232,0.12); color: #5bc0e8; }
+        .chip.ct { background: rgba(195,151,234,0.12); color: #c397ea; }
+        .chip.cy { background: rgba(255,255,255,0.08); color: #e8ecf4; }
+
+        /* Graphen */
+        .plots { display: grid; grid-template-columns: 1fr; gap: 16px; }
+        @media (min-width: 900px) { .plots { grid-template-columns: 1fr 1fr; } }
+        .plotbox { display: flex; flex-direction: column; gap: 8px; }
+        .caption { color: #93a0b8; font-size: 0.75rem; padding: 0 4px; line-height: 1.5; }
+
+        /* Karten */
+        .cards { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        @media (min-width: 640px) { .cards { grid-template-columns: 1fr 1fr; } }
+        @media (min-width: 1000px) { .cards { grid-template-columns: 1fr 1fr 1fr; } }
+        .mapcard {
+            background: #141926; border: 1px solid #242e42; border-radius: 10px;
+            padding: 12px; font-size: 0.85rem; line-height: 1.6; transition: all 0.15s;
+        }
+
+        /* Rechenweg */
+        .steps { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        @media (min-width: 800px) { .steps { grid-template-columns: 1fr 1fr; } }
+        .stepbox { background: #0d1017; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 7px; font-size: 0.85rem; }
+        .steplabel { display: flex; align-items: center; gap: 8px; color: #93a0b8; }
+        .steplabel .num {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 20px; height: 20px; border-radius: 50%; font-size: 0.72rem; font-weight: 700;
+            background: rgba(91,192,232,0.15); color: #5bc0e8; font-style: normal;
+        }
+        .steplabel .t { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+        .step-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+
+        /* Legende */
+        .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 0.75rem; color: #93a0b8; }
+        .legend span.item { display: inline-flex; align-items: center; gap: 6px; }
+        .legend .ldot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+        .legend .lline { display: inline-block; width: 16px; height: 2px; }
+        .explain { color: #93a0b8; font-size: 0.8rem; line-height: 1.65; max-width: 760px; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+
+    <header>
+        <h1>Biquadratische Gleichungen verstehen</h1>
+        <p class="subtitle">Die Substitution <span class="math">t = x²</span> live erleben: links die Funktion 4. Grades,
+        rechts die substituierte Parabel. Beide zeigen denselben Funktionswert, nur die horizontale Achse wird gefaltet.</p>
+    </header>
+
+    <section class="panel">
+        <div class="section-label" style="margin-bottom:10px">Beispiele</div>
+        <div class="presets">
+            <button class="preset" data-a="1" data-b="-13" data-c="36">4 Lösungen</button>
+            <button class="preset" data-a="1" data-b="-3" data-c="-4">2 Lösungen (t₂ &lt; 0)</button>
+            <button class="preset" data-a="1" data-b="13" data-c="36">0 Lösungen</button>
+            <button class="preset" data-a="1" data-b="-2" data-c="1">Doppelte Nullstellen</button>
+            <button class="preset" data-a="1" data-b="0" data-c="-16">Ohne x²-Glied</button>
+        </div>
+        <div class="sliders" style="margin-top:14px">
+            <div class="slider-row"><span class="math">a</span><input type="range" id="slider-a" min="-2" max="2" step="0.1"><span class="val" id="val-a"></span></div>
+            <div class="slider-row"><span class="math">b</span><input type="range" id="slider-b" min="-15" max="15" step="0.5"><span class="val" id="val-b"></span></div>
+            <div class="slider-row"><span class="math">c</span><input type="range" id="slider-c" min="-20" max="20" step="0.5"><span class="val" id="val-c"></span></div>
+        </div>
+        <div class="warn" id="warn-a0">Achtung: a = 0, das ist keine biquadratische Gleichung mehr. Trotzdem funktioniert die Faltung t = x².</div>
+    </section>
+
+    <section class="panel">
+        <div class="anim-row">
+            <button id="btn-play">▶ Punkt verfolgen</button>
+            <input type="range" id="slider-x" min="-4" max="4" step="0.05">
+            <div class="chips">
+                <span class="chip cx math" id="chip-x"></span>
+                <span class="chip ct math" id="chip-t"></span>
+                <span class="chip cy math" id="chip-y"></span>
+            </div>
+        </div>
+        <p class="muted small" style="margin-top:10px">Der weiße Punkt läuft auf g, gleichzeitig wandert sein Partner bei
+        t = x² auf der Parabel. Die gestrichelte Linie zeigt: beide Punkte liegen auf exakt derselben Höhe. Für x und −x
+        landet die Parabel an derselben Stelle, das ist die Faltung, die in der Rücksubstitution die Wurzel braucht.</p>
+    </section>
+
+    <section class="plots">
+        <div class="plotbox">
+            <div id="plot-x"></div>
+            <p class="caption">Funktion 4. Grades (nur gerade Potenzen, daher spiegelsymmetrisch). Farbige Punkte:
+            Nullstellen, Farben zeigen, aus welcher t-Lösung sie stammen.</p>
+        </div>
+        <div class="plotbox">
+            <div id="plot-t"></div>
+            <p class="caption">Substituierte Parabel in t. Der rote Bereich t &lt; 0 wird von g nie erreicht, denn x² ist
+            nie negativ. Rote Nullstellen liefern daher keine x-Lösungen.</p>
+        </div>
+    </section>
+
+    <section>
+        <div class="section-label">Rücksubstitution: von t zurück zu x</div>
+        <div class="cards" id="cards"></div>
+    </section>
+
+    <section class="panel">
+        <div class="section-label" style="margin-bottom:12px">Rechenweg (aktualisiert sich live mit)</div>
+        <div class="steps" id="steps"></div>
+    </section>
+
+    <section>
+        <div class="legend">
+            <span class="item"><span class="ldot" style="background:#ffd166"></span>t₁-Familie</span>
+            <span class="item"><span class="ldot" style="background:#7ce2a0"></span>t₂-Familie</span>
+            <span class="item"><span class="ldot" style="background:#ff6b6b"></span>t-Lösung ohne reelle x-Lösung</span>
+            <span class="item"><span class="lline" style="background:#5bc0e8"></span>g (Grad 4)</span>
+            <span class="item"><span class="lline" style="background:#c397ea"></span>f (Parabel in t)</span>
+        </div>
+        <p class="explain" style="margin-top:10px">Warum die Wurzel? Die Substitution löst die Gleichung nur für die
+        Hilfsgröße t. Jede positive t-Lösung ist selbst wieder eine Gleichung x² = t, und deren Auflösung ist die Wurzel.
+        Weil x und −x denselben t-Wert erzeugen, verdoppelt sich die Lösungszahl: aus einer t-Lösung werden zwei x-Lösungen.</p>
+    </section>
+
+</div>
+
+<script>
+"use strict";
+
+// ---------- Farben ----------
+var C = {
+    bg: "#0d1017", panel: "#141926", border: "#242e42",
+    text: "#e8ecf4", muted: "#93a0b8", grid: "#1d2537", axis: "#46536e",
+    curveG: "#5bc0e8", curveF: "#c397ea",
+    pair1: "#ffd166", pair2: "#7ce2a0", neg: "#ff6b6b", white: "#ffffff"
+};
+
+// ---------- Zahlen & Terme ----------
+function fmt(v, d) {
+    if (d === undefined) d = 2;
+    if (!isFinite(v)) return "?";
+    var r = Math.round(v * Math.pow(10, d)) / Math.pow(10, d);
+    return String(r).replace(".", ",");
+}
+
+function term(coef, sym, first) {
+    if (Math.abs(coef) < 1e-9) return "";
+    var sign = coef < 0 ? (first ? "−" : " − ") : (first ? "" : " + ");
+    var abs = Math.abs(coef);
+    var cs = (Math.abs(abs - 1) < 1e-9 && sym !== "") ? "" : fmt(abs);
+    return sign + cs + sym;
+}
+
+function polyStr(a, b, c, s2, s1) {
+    var s = term(a, s2, true);
+    s += term(b, s1, s === "");
+    s += term(c, "", s === "");
+    return s || "0";
+}
+
+// ---------- Lösung der substituierten Gleichung a·t² + b·t + c = 0 ----------
+function solveT(a, b, c) {
+    if (Math.abs(a) < 1e-9) {
+        if (Math.abs(b) < 1e-9) return { kind: "degenerate", disc: null, roots: [] };
+        return { kind: "linear", disc: null,
+            roots: [{ t: -c / b, key: "t1", color: C.pair1, label: "t", double: false }] };
+    }
+    var disc = b * b - 4 * a * c;
+    if (disc < -1e-12) return { kind: "quad", disc: disc, roots: [] };
+    if (disc <= 1e-12) return { kind: "quad", disc: 0,
+        roots: [{ t: -b / (2 * a), key: "t0", color: C.pair1, label: "t₁ = t₂", double: true }] };
+    var s = Math.sqrt(disc);
+    var r1 = (-b - s) / (2 * a), r2 = (-b + s) / (2 * a);
+    var lo = Math.min(r1, r2), hi = Math.max(r1, r2);
+    return { kind: "quad", disc: disc, roots: [
+        { t: lo, key: "t1", color: C.pair1, label: "t₁", double: false },
+        { t: hi, key: "t2", color: C.pair2, label: "t₂", double: false }
+    ]};
+}
+
+function xRootsFrom(tRoots) {
+    var out = [];
+    for (var i = 0; i < tRoots.length; i++) {
+        var r = tRoots[i];
+        if (r.t < -1e-9) continue;
+        if (Math.abs(r.t) < 1e-9) { out.push({ x: 0, key: r.key, color: r.color }); continue; }
+        var s = Math.sqrt(r.t);
+        out.push({ x: -s, key: r.key, color: r.color });
+        out.push({ x: s, key: r.key, color: r.color });
+    }
+    out.sort(function (p, q) { return p.x - q.x; });
+    return out;
+}
+
+function ticksFor(d0, d1) {
+    var span = d1 - d0;
+    var steps = [0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100];
+    var s = 100;
+    for (var i = 0; i < steps.length; i++) if (span / steps[i] <= 9) { s = steps[i]; break; }
+    var out = [];
+    for (var v = Math.ceil(d0 / s) * s; v <= d1 + 1e-9; v += s) out.push(Math.round(v * 100) / 100);
+    return out;
+}
+
+// ---------- Zustand ----------
+var state = { a: 1, b: -13, c: 36, xAnim: 1.8, playing: false, dir: 1, hovered: null };
+
+var W = 480, H = 380, M = { l: 46, r: 16, t: 34, b: 36 };
+
+function makeMap(dom) {
+    var d0 = dom[0], d1 = dom[1], y0 = state.yDom[0], y1 = state.yDom[1];
+    return {
+        d0: d0, d1: d1,
+        xToPx: function (u) { return M.l + (u - d0) / (d1 - d0) * (W - M.l - M.r); },
+        yToPx: function (y) { return H - M.b - (y - y0) / (y1 - y0) * (H - M.t - M.b); }
+    };
+}
+
+function computeAll() {
+    var a = state.a, b = state.b, c = state.c;
+    state.g = function (x) { return a * x * x * x * x + b * x * x + c; };
+    state.f = function (t) { return a * t * t + b * t + c; };
+    state.solved = solveT(a, b, c);
+    state.xRoots = xRootsFrom(state.solved.roots);
+
+    var m = 2.5, i;
+    for (i = 0; i < state.xRoots.length; i++) m = Math.max(m, Math.abs(state.xRoots[i].x) + 1.4);
+    state.xmax = Math.min(Math.ceil(m * 2) / 2, 6);
+    var tmax = state.xmax * state.xmax;
+    state.tDom = [-Math.max(2, tmax * 0.3), tmax * 1.04];
+
+    var lo = 0, hi = 0, x, t, y;
+    for (i = 0; i <= 200; i++) {
+        x = -state.xmax + 2 * state.xmax * i / 200;
+        y = state.g(x);
+        if (isFinite(y)) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    }
+    for (i = 0; i <= 200; i++) {
+        t = state.tDom[0] + (state.tDom[1] - state.tDom[0]) * i / 200;
+        y = state.f(t);
+        if (isFinite(y)) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    }
+    lo = Math.max(lo, -80); hi = Math.min(hi, 320);
+    var pad = Math.max((hi - lo) * 0.08, 2);
+    state.yDom = [lo - pad, hi + pad];
+
+    state.mapX = makeMap([-state.xmax, state.xmax]);
+    state.mapT = makeMap(state.tDom);
+
+    state.xAnim = Math.min(state.xmax, Math.max(-state.xmax, state.xAnim));
+}
+
+// ---------- SVG-Plot ----------
+function plotSVG(cfg) {
+    var map = cfg.map;
+    var xToPx = map.xToPx, yToPx = map.yToPx;
+    var d0 = map.d0, d1 = map.d1;
+    var y0 = state.yDom[0], y1 = state.yDom[1];
+    var clipId = "clip-" + cfg.varName;
+    var axisY = yToPx(0);
+    var labelAbove = axisY > H - M.b - 48;
+    var i, u, y;
+
+    var grid = "";
+    var xt = ticksFor(d0, d1), yt = ticksFor(y0, y1);
+    for (i = 0; i < xt.length; i++) if (xt[i] !== 0)
+        grid += '<line x1="' + xToPx(xt[i]) + '" y1="' + M.t + '" x2="' + xToPx(xt[i]) + '" y2="' + (H - M.b) + '" stroke="' + C.grid + '"/>';
+    for (i = 0; i < yt.length; i++) if (yt[i] !== 0)
+        grid += '<line x1="' + M.l + '" x2="' + (W - M.r) + '" y1="' + yToPx(yt[i]) + '" y2="' + yToPx(yt[i]) + '" stroke="' + C.grid + '"/>';
+
+    var tl = "";
+    for (i = 0; i < xt.length; i++) if (xt[i] !== 0)
+        tl += '<text x="' + xToPx(xt[i]) + '" y="' + (axisY + 14) + '" text-anchor="middle" font-size="10" fill="' + C.muted + '">' + fmt(xt[i]) + '</text>';
+    for (i = 0; i < yt.length; i++) if (yt[i] !== 0)
+        tl += '<text x="' + (M.l - 6) + '" y="' + (yToPx(yt[i]) + 3) + '" text-anchor="end" font-size="10" fill="' + C.muted + '">' + fmt(yt[i]) + '</text>';
+    tl += '<text x="' + (M.l - 6) + '" y="' + (axisY + 3) + '" text-anchor="end" font-size="10" fill="' + C.muted + '">0</text>';
+    tl += '<text x="' + (W - M.r) + '" y="' + (H - 9) + '" text-anchor="end" font-size="12" font-style="italic" fill="' + C.muted + '">' + cfg.varName + '</text>';
+
+    var shade = "";
+    if (cfg.negShade && d0 < 0) {
+        shade = '<rect x="' + xToPx(d0) + '" y="' + M.t + '" width="' + (xToPx(0) - xToPx(d0)) + '" height="' + (H - M.t - M.b) + '" fill="rgba(255,107,107,0.08)"/>' +
+            '<text x="' + (xToPx(d0) + 8) + '" y="' + (M.t + 16) + '" fill="' + C.neg + '" font-size="11" font-weight="600">t &lt; 0</text>' +
+            '<text x="' + (xToPx(d0) + 8) + '" y="' + (M.t + 30) + '" fill="' + C.neg + '" font-size="10" opacity="0.8">von g nicht erreicht</text>';
+    }
+
+    var N = 400, d = "";
+    for (i = 0; i <= N; i++) {
+        u = d0 + (d1 - d0) * i / N;
+        y = cfg.fn(u);
+        if (!isFinite(y)) continue;
+        d += (d ? "L" : "M") + xToPx(u).toFixed(1) + " " + yToPx(y).toFixed(1) + " ";
+    }
+
+    var roots = "";
+    for (i = 0; i < cfg.roots.length; i++) {
+        var r = cfg.roots[i];
+        var hot = state.hovered === r.key;
+        var dy = labelAbove ? -(i % 2 === 0 ? 12 : 26) : (i % 2 === 0 ? 28 : 42);
+        roots += '<g data-key="' + r.key + '">' +
+            '<circle class="rdot" cx="' + xToPx(r.u) + '" cy="' + axisY + '" r="' + (hot ? 8 : 6) + '" fill="' + r.color + '" stroke="' + (hot ? C.white : C.bg) + '" stroke-width="2"/>' +
+            '<circle cx="' + xToPx(r.u) + '" cy="' + axisY + '" r="14" fill="transparent"/>' +
+            '<text x="' + xToPx(r.u) + '" y="' + (axisY + dy) + '" text-anchor="middle" font-size="11" font-weight="600" fill="' + (hot ? C.white : r.color) + '">' + fmt(r.u) + '</text></g>';
+    }
+
+    var anim = "";
+    if (cfg.anim) {
+        var px = xToPx(cfg.anim.u), py = yToPx(cfg.anim.y);
+        anim = '<g clip-path="url(#' + clipId + ')">' +
+            '<line id="anim-h-' + cfg.varName + '" x1="' + M.l + '" x2="' + (W - M.r) + '" y1="' + py + '" y2="' + py + '" stroke="#ffffff" stroke-opacity="0.35" stroke-dasharray="5 4"/>' +
+            '<line id="anim-v-' + cfg.varName + '" x1="' + px + '" x2="' + px + '" y1="' + axisY + '" y2="' + py + '" stroke="#ffffff" stroke-opacity="0.35" stroke-dasharray="5 4"/>' +
+            '<circle id="anim-d-' + cfg.varName + '" cx="' + px + '" cy="' + py + '" r="5.5" fill="#ffffff"/>' +
+            '<text id="anim-t-' + cfg.varName + '" x="' + px + '" y="' + (py - 12) + '" text-anchor="middle" font-size="11" font-weight="600" fill="#ffffff">' + cfg.anim.label + '</text></g>';
+    }
+
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block">' +
+        '<defs><clipPath id="' + clipId + '"><rect x="' + M.l + '" y="' + M.t + '" width="' + (W - M.l - M.r) + '" height="' + (H - M.t - M.b) + '"/></clipPath></defs>' +
+        '<rect x="0.5" y="0.5" width="' + (W - 1) + '" height="' + (H - 1) + '" rx="10" fill="' + C.bg + '" stroke="' + C.border + '"/>' +
+        '<text x="' + M.l + '" y="21" fill="' + C.text + '" font-size="13" font-weight="600">' + cfg.title + '</text>' +
+        grid + shade +
+        '<line x1="' + M.l + '" x2="' + (W - M.r) + '" y1="' + axisY + '" y2="' + axisY + '" stroke="' + C.axis + '" stroke-width="1.5"/>' +
+        (d0 <= 0 && d1 >= 0 ? '<line x1="' + xToPx(0) + '" x2="' + xToPx(0) + '" y1="' + M.t + '" y2="' + (H - M.b) + '" stroke="' + C.axis + '" stroke-width="1.5"/>' : '') +
+        tl +
+        '<path d="' + d + '" fill="none" stroke="' + cfg.curveColor + '" stroke-width="2.5" stroke-linejoin="round" clip-path="url(#' + clipId + ')"/>' +
+        roots + anim + '</svg>';
+}
+
+// ---------- Karten & Rechenweg ----------
+function cardHTML(key, color, inner) {
+    return '<div class="mapcard" data-key="' + key + '" data-color="' + color + '" style="border-color:' + color + '">' + inner + '</div>';
+}
+
+function cardsHTML() {
+    var s = state.solved;
+    if (s.kind === "degenerate")
+        return cardHTML("none", C.neg, "Spezialfall a = b = 0: es bleibt keine Variable übrig.");
+    if (s.roots.length === 0)
+        return cardHTML("none", C.neg, "Keine reellen t-Lösungen. Dann kann es auch keine x-Lösungen geben, denn jedes x erzeugt erst ein t.");
+    var out = "";
+    for (var i = 0; i < s.roots.length; i++) {
+        var r = s.roots[i];
+        var col = r.t < 0 ? C.neg : r.color;
+        if (r.t >= -1e-9) {
+            out += cardHTML(r.key, col,
+                '<span class="math"><b style="color:' + col + '">' + r.label + " = " + fmt(r.t) + '</b></span> ⇒ ' +
+                '<span class="math">x² = ' + fmt(r.t) + '</span> ⇒ ' +
+                '<span class="math"><b>x = ±√' + fmt(r.t) + " = ±" + fmt(Math.sqrt(Math.max(r.t, 0))) + '</b></span>' +
+                (r.double ? " (jeweils doppelte Nullstelle)" : ""));
+        } else {
+            out += cardHTML(r.key, col,
+                '<span class="math"><b style="color:' + col + '">' + r.label + " = " + fmt(r.t) + '</b></span> ⇒ ' +
+                '<span class="math">x² = ' + fmt(r.t) + ' &lt; 0</span> ⇒ ' +
+                '<b style="color:' + C.neg + '">keine reelle Lösung</b> (ein Quadrat ist nie negativ)');
+        }
+    }
+    return out;
+}
+
+function step2HTML() {
+    var a = state.a, b = state.b, c = state.c, s = state.solved;
+    if (s.kind === "degenerate")
+        return "<p>Mit a = 0 und b = 0 bleibt nur die Konstante " + fmt(c) + ": keine Gleichung in t zu lösen.</p>";
+    if (s.kind === "linear")
+        return '<p>Weil a = 0, ist die Gleichung in <span class="math">t</span> linear: <span class="math">' +
+            fmt(b) + "t + " + fmt(c) + " = 0</span> ergibt <span class=\"math\">t = " + fmt(-c / b) + "</span>.</p>";
+    if (s.disc < 0)
+        return '<p>Diskriminante <span class="math">D = (' + fmt(b) + ')² − 4·' + fmt(a) + "·" + fmt(c) + " = " + fmt(s.disc) +
+            ' &lt; 0</span>: die Parabel hat keine reellen Nullstellen, also gibt es keine <span class="math">t</span>-Lösungen und folglich auch keine <span class="math">x</span>-Lösungen.</p>';
+    return '<div class="math">t<sub>1,2</sub> = (−(' + fmt(b) + ') ± √((' + fmt(b) + ')² − 4·' + fmt(a) + "·" + fmt(c) + ')) / (2·' + fmt(a) + ')</div>' +
+        '<div class="muted small"><span class="math">D = ' + fmt(s.disc) + "</span>" + (s.disc <= 1e-12 ? " (doppelte Lösung)" : "") + "</div>";
+}
+
+function step3HTML() {
+    var s = state.solved;
+    if (s.roots.length === 0 && s.kind !== "degenerate")
+        return "<p>Keine t-Lösungen, also nichts zurückzuübersetzen.</p>";
+    var out = "";
+    for (var i = 0; i < s.roots.length; i++) {
+        var r = s.roots[i];
+        var col = r.t < 0 ? C.neg : r.color;
+        var line;
+        if (r.t >= -1e-9)
+            line = '<span class="math">' + r.label + " = " + fmt(r.t) + ": x² = " + fmt(r.t) + " → x = ±" + fmt(Math.sqrt(Math.max(r.t, 0))) + "</span>";
+        else
+            line = '<span class="math">' + r.label + " = " + fmt(r.t) + ": x² = " + fmt(r.t) + " → keine reelle Lösung</span>";
+        out += '<div class="step-line"><span class="dot" style="background:' + col + '"></span>' + line + "</div>";
+    }
+    return out;
+}
+
+function step4HTML() {
+    var seen = {}, uniq = [];
+    for (var i = 0; i < state.xRoots.length; i++) {
+        var k = Math.round(state.xRoots[i].x * 1000) / 1000;
+        if (!seen[k]) { seen[k] = true; uniq.push(k); }
+    }
+    uniq.sort(function (p, q) { return p - q; });
+    var L = uniq.length ? "L = { " + uniq.map(function (v) { return fmt(v); }).join("; ") + " }" : "L = { }";
+    var extra = "";
+    if (state.solved.disc === 0 && state.xRoots.length > 0)
+        extra = '<p class="muted small">Beide Nullstellen sind doppelt (die Parabel berührt die t-Achse).</p>';
+    if (state.xRoots.length === 0 && state.solved.kind !== "degenerate")
+        extra = '<p class="muted small">Die quartische Funktion hat keine reellen Nullstellen, sie verlässt die x-Achse nicht.</p>';
+    return '<div class="math"><b>' + L + "</b></div>" + extra;
+}
+
+function stepsHTML() {
+    var quartic = polyStr(state.a, state.b, state.c, "x⁴", "x²");
+    var parab = polyStr(state.a, state.b, state.c, "t²", "t");
+    function box(n, title, body) {
+        return '<div class="stepbox"><div class="steplabel"><span class="num">' + n + '</span><span class="t">' + title + "</span></div>" + body + "</div>";
+    }
+    return box(1, "Substitution",
+            '<div class="math">' + quartic + " = 0</div>" +
+            '<div class="muted small">setze t = x² (und t² = x⁴):</div>' +
+            '<div class="math">' + parab + " = 0</div>") +
+        box(2, "Quadratische Gleichung lösen", step2HTML()) +
+        box(3, "Resubstitution (hier kommt die Wurzel ins Spiel)", step3HTML()) +
+        box(4, "Lösungsmenge", step4HTML());
+}
+
+// ---------- Hover ----------
+function setHover(k) {
+    state.hovered = k;
+    applyHover();
+}
+
+function applyHover() {
+    var gs = document.querySelectorAll("svg g[data-key]");
+    for (var i = 0; i < gs.length; i++) {
+        var g = gs[i];
+        var hot = g.getAttribute("data-key") === state.hovered;
+        var dot = g.querySelector(".rdot");
+        var txt = g.querySelector("text");
+        if (dot) {
+            dot.setAttribute("r", hot ? 8 : 6);
+            dot.setAttribute("stroke", hot ? C.white : C.bg);
+        }
+        if (txt && dot) txt.setAttribute("fill", hot ? C.white : dot.getAttribute("fill"));
+    }
+    var cards = document.querySelectorAll(".mapcard[data-key]");
+    for (var j = 0; j < cards.length; j++) {
+        var el = cards[j];
+        var hot2 = el.getAttribute("data-key") === state.hovered;
+        el.style.borderColor = hot2 ? C.white : el.getAttribute("data-color");
+        el.style.boxShadow = hot2 ? "0 0 0 1px rgba(255,255,255,0.2)" : "none";
+    }
+}
+
+function attachHover() {
+    var els = document.querySelectorAll("[data-key]");
+    for (var i = 0; i < els.length; i++) {
+        (function (el) {
+            el.addEventListener("mouseenter", function () { setHover(el.getAttribute("data-key")); });
+            el.addEventListener("mouseleave", function () { setHover(null); });
+        })(els[i]);
+    }
+}
+
+// ---------- Animation ----------
+var rafId = null, lastT = 0;
+
+function setPlaying(p) {
+    state.playing = p;
+    var btn = document.getElementById("btn-play");
+    btn.textContent = p ? "⏸ Pause" : "▶ Punkt verfolgen";
+    btn.classList.toggle("playing", p);
+    if (p) {
+        lastT = performance.now();
+        if (!rafId) rafId = requestAnimationFrame(tick);
+    } else if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+    }
+}
+
+function tick(now) {
+    rafId = null;
+    var dt = Math.min((now - lastT) / 1000, 0.05);
+    lastT = now;
+    var nx = state.xAnim + state.dir * dt * state.xmax * 0.45;
+    if (nx >= state.xmax) { nx = state.xmax; state.dir = -1; }
+    if (nx <= -state.xmax) { nx = -state.xmax; state.dir = 1; }
+    state.xAnim = nx;
+    updateAnimOnly();
+    if (state.playing) rafId = requestAnimationFrame(tick);
+}
+
+function updateAnimEls(name, map, an) {
+    var px = map.xToPx(an.u), py = map.yToPx(an.y), axisY = map.yToPx(0);
+    var h = document.getElementById("anim-h-" + name);
+    if (h) { h.setAttribute("y1", py); h.setAttribute("y2", py); }
+    var v = document.getElementById("anim-v-" + name);
+    if (v) { v.setAttribute("x1", px); v.setAttribute("x2", px); v.setAttribute("y1", axisY); v.setAttribute("y2", py); }
+    var d = document.getElementById("anim-d-" + name);
+    if (d) { d.setAttribute("cx", px); d.setAttribute("cy", py); }
+    var tx = document.getElementById("anim-t-" + name);
+    if (tx) { tx.setAttribute("x", px); tx.setAttribute("y", py - 12); tx.textContent = an.label; }
+}
+
+function updateAnimOnly() {
+    var x = state.xAnim, t = x * x, y = state.g(x);
+    updateAnimEls("x", state.mapX, { u: x, y: y, label: "x = " + fmt(x, 1) });
+    updateAnimEls("t", state.mapT, { u: t, y: y, label: "t = x² = " + fmt(t, 1) });
+    document.getElementById("chip-x").textContent = "x = " + fmt(x, 1);
+    document.getElementById("chip-t").textContent = "t = x² = " + fmt(t, 1);
+    document.getElementById("chip-y").textContent = "f(t) = g(x) = " + fmt(y, 1);
+    var sx = document.getElementById("slider-x");
+    if (document.activeElement !== sx) sx.value = x;
+}
+
+// ---------- Rendern ----------
+function renderAll() {
+    computeAll();
+
+    var quartic = polyStr(state.a, state.b, state.c, "x⁴", "x²");
+    var parab = polyStr(state.a, state.b, state.c, "t²", "t");
+    var x = state.xAnim, t = x * x, y = state.g(x);
+
+    document.getElementById("plot-x").innerHTML = plotSVG({
+        title: "g(x) = " + quartic, varName: "x", map: state.mapX, fn: state.g,
+        curveColor: C.curveG,
+        roots: state.xRoots.map(function (r) { return { u: r.x, color: r.color, key: r.key }; }),
+        anim: { u: x, y: y, label: "x = " + fmt(x, 1) }
+    });
+    document.getElementById("plot-t").innerHTML = plotSVG({
+        title: "f(t) = " + parab, varName: "t", map: state.mapT, fn: state.f,
+        curveColor: C.curveF, negShade: true,
+        roots: state.solved.roots.map(function (r) { return { u: r.t, color: r.t < 0 ? C.neg : r.color, key: r.key }; }),
+        anim: { u: t, y: y, label: "t = x² = " + fmt(t, 1) }
+    });
+
+    document.getElementById("cards").innerHTML = cardsHTML();
+    document.getElementById("steps").innerHTML = stepsHTML();
+    document.getElementById("warn-a0").style.display = Math.abs(state.a) < 1e-9 ? "block" : "none";
+
+    var sx = document.getElementById("slider-x");
+    sx.min = -state.xmax; sx.max = state.xmax;
+    if (document.activeElement !== sx) sx.value = state.xAnim;
+
+    var presets = document.querySelectorAll(".preset");
+    for (var i = 0; i < presets.length; i++) {
+        var p = presets[i];
+        var active = Math.abs(parseFloat(p.getAttribute("data-a")) - state.a) < 1e-9 &&
+                     Math.abs(parseFloat(p.getAttribute("data-b")) - state.b) < 1e-9 &&
+                     Math.abs(parseFloat(p.getAttribute("data-c")) - state.c) < 1e-9;
+        p.classList.toggle("active", active);
+    }
+
+    attachHover();
+    updateAnimOnly();
+}
+
+function syncABC() {
+    ["a", "b", "c"].forEach(function (k) {
+        document.getElementById("slider-" + k).value = state[k];
+        document.getElementById("val-" + k).textContent = fmt(state[k], 1);
+    });
+}
+
+// ---------- Start ----------
+function init() {
+    var presets = document.querySelectorAll(".preset");
+    for (var i = 0; i < presets.length; i++) {
+        (function (btn) {
+            btn.addEventListener("click", function () {
+                state.a = parseFloat(btn.getAttribute("data-a"));
+                state.b = parseFloat(btn.getAttribute("data-b"));
+                state.c = parseFloat(btn.getAttribute("data-c"));
+                syncABC();
+                renderAll();
+            });
+        })(presets[i]);
+    }
+
+    ["a", "b", "c"].forEach(function (k) {
+        document.getElementById("slider-" + k).addEventListener("input", function (e) {
+            state[k] = parseFloat(e.target.value);
+            document.getElementById("val-" + k).textContent = fmt(state[k], 1);
+            renderAll();
+        });
+    });
+
+    document.getElementById("btn-play").addEventListener("click", function () { setPlaying(!state.playing); });
+
+    document.getElementById("slider-x").addEventListener("input", function (e) {
+        setPlaying(false);
+        state.xAnim = parseFloat(e.target.value);
+        updateAnimOnly();
+    });
+
+    syncABC();
+    renderAll();
+}
+
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
