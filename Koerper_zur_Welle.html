@@ -36,7 +36,7 @@ canvas{display:block;max-width:100%}
 <select id="shape">
 <option value="kreis">Kreis (Einheitskreis)</option>
 <option value="quadrat">Quadrat, Kanten parallel zu den Achsen</option>
-<option value="raute">Quadrat gedreht um 45&deg; (Raute)</option>
+<option value="raute">Quadrat, Ecken auf den Achsen (um 45&deg; gedreht)</option>
 <option value="ellipseB">Ellipse breit (a=2, b=1)</option>
 <option value="ellipseH">Ellipse hoch (a=0.5, b=1)</option>
 <option value="super4">Superellipse (n=4)</option>
@@ -108,7 +108,7 @@ var SHAPES = {
   },
   raute: {
     pts: polygon([[1,0],[0,1],[-1,0],[0,-1],[1,0]], 300),
-    desc: "Dreieckswelle: Keine Kante ist waagerecht, also gibt es keine Plateaus. Die ganze Welle besteht aus steigenden und fallenden Geradenst\u00fccken (Steigung \u00b11/\u221a2 \u2248 \u00b10,71)."
+    desc: "Dieses um 45\u00b0 gedrehte Quadrat liegt mit allen vier Ecken genau auf den Achsen, die Diagonalen sind die Achsen (im Schulbuch oft \u201eRaute\u201c genannt). Dreieckswelle: Keine Kante ist waagerecht, also gibt es keine Plateaus. Die ganze Welle besteht aus steigenden und fallenden Geradenst\u00fccken (Steigung \u00b11/\u221a2 \u2248 \u00b10,71)."
   },
   ellipseB: {
     pts: param(1440, function(t){ return [2*Math.cos(t), Math.sin(t)]; }),
