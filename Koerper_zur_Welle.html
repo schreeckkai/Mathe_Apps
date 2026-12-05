@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="de">
 <head>
@@ -41,6 +42,7 @@ canvas{display:block;max-width:100%}
 <option value="ellipseH">Ellipse hoch (a=0.5, b=1)</option>
 <option value="super4">Superellipse (n=4)</option>
 <option value="stern">Stern (5 Zacken)</option>
+<option value="kappe">Kappen-Körper (aufgerollte Höcker)</option>
 </select>
 </label>
 <label>Tempo <input type="range" id="speed" min="0.25" max="4" step="0.25" value="1"></label>
@@ -96,6 +98,26 @@ function star(points, rOuter, rInner){
   corners.push(corners[0].slice());
   return polygon(corners, 160);
 }
+function kappenKoerper(){
+  function X(phi){
+    var n = 400, h = phi/n, sum = 0;
+    for (var i = 0; i < n; i++) sum += Math.sqrt(Math.cos(2*(i+0.5)*h));
+    return sum*h;
+  }
+  var pts = [], M = 80, k, phi;
+  for (k = 0; k <= 2*M; k++){                 // oberer Bogen: rechts nach links
+    phi = Math.PI/4 - k*(Math.PI/2)/(2*M);
+    pts.push([X(phi), Math.cos(phi)]);
+  }
+  var ex = X(Math.PI/4);                      // 0,5991
+  pts.push([-ex, -Math.SQRT1_2]);             // linke Wand abw\u00e4rts
+  for (k = 0; k <= 2*M; k++){                 // unterer Bogen: links nach rechts
+    phi = -Math.PI/4 + k*(Math.PI/2)/(2*M);
+    pts.push([X(phi), -Math.cos(phi)]);
+  }
+  pts.push([ex, Math.SQRT1_2]);              // rechte Wand zur\u00fcck zum Start
+  return pts;
+}
 
 var SHAPES = {
   kreis: {
@@ -125,6 +147,10 @@ var SHAPES = {
   stern: {
     pts: star(5, 1, 0.42),
     desc: "Zickzackwelle: Pro Runde entstehen f\u00fcnf Zackenspitzen. Die H\u00f6he jeder Spitze (1; 0,31; 0,31; \u22120,81; \u22120,81) liest man direkt am Stern ab. Alle Kanten sind gerade, also ist die Welle st\u00fcckweise linear."
+  },
+  kappe: {
+    pts: kappenKoerper(),
+    desc: "Der unvollst\u00e4ndige K\u00f6rper aus der Umkehrkonstruktion: Die B\u00f6gen oben und unten entstehen, wo das Aufrollen der H\u00f6cker-Funktion gelingt (auf den Kappen), und treffen die H\u00f6cker-Kappen exakt. An den Flanken scheitert das Aufrollen, dort stehen senkrechte W\u00e4nde (Steigung \u00b11). Deshalb ist die Periode 4\u221a2 \u2248 5,66 statt 4: An den Flanken fehlt der Weg, den die H\u00f6cker-Funktion vorgibt."
   }
 };
 
