@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Vom Körper zur Welle</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0f1218;color:#c9d1d9;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:18px 22px 4px}
+h1{font-size:20px;margin:0 0 4px;color:#e6edf3;font-weight:600}
+.sub{font-size:13px;color:#8b949e;margin:0;max-width:920px}
+.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:12px 22px 6px;font-size:13px}
+select,button{background:#1d2430;color:#c9d1d9;border:1px solid #333d4d;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+select:hover,button:hover{border-color:#4a5568}
+input[type=range]{accent-color:#ffc53d;width:120px;vertical-align:middle}
+input[type=checkbox]{accent-color:#ffc53d}
+.wrap{display:flex;flex-wrap:wrap;gap:14px;padding:8px 22px;align-items:flex-start}
+.panel{background:#161b22;border:1px solid #232b36;border-radius:12px;padding:8px}
+canvas{display:block;max-width:100%}
+.stats{padding:2px 22px 8px;font-size:13px;color:#8b949e}
+.stats b{color:#c9d1d9;font-weight:600}
+.desc{padding:0 22px 6px;font-size:13.5px;color:#a8b3c0;max-width:920px}
+.legend{display:flex;gap:18px;padding:4px 22px 18px;font-size:12px;color:#8b949e;flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+</style>
+</head>
+<body>
+<header>
+<h1>Vom Körper zur Welle</h1>
+<p class="sub">Ein Punkt wandert gleichm&auml;&szlig;ig schnell am Rand eines K&ouml;rpers entlang (Start rechts, gegen den Uhrzeigersinn). Rechts wird seine H&ouml;he &uuml;ber den zur&uuml;ckgelegten Weg s aufgetragen: das Abrollbild des K&ouml;rpers.</p>
+</header>
+<div class="controls">
+<label>K&ouml;rper:
+<select id="shape">
+<option value="kreis">Kreis (Einheitskreis)</option>
+<option value="quadrat">Quadrat, Kanten parallel zu den Achsen</option>
+<option value="raute">Quadrat gedreht um 45&deg; (Raute)</option>
+<option value="ellipseB">Ellipse breit (a=2, b=1)</option>
+<option value="ellipseH">Ellipse hoch (a=0.5, b=1)</option>
+<option value="super4">Superellipse (n=4)</option>
+<option value="stern">Stern (5 Zacken)</option>
+</select>
+</label>
+<label>Tempo <input type="range" id="speed" min="0.25" max="4" step="0.25" value="1"></label>
+<button id="play">Pause</button>
+<button id="reset">Zur&uuml;cksetzen</button>
+<label><input type="checkbox" id="preview"> ganze Welle zeigen</label>
+</div>
+<div class="wrap">
+<div class="panel"><canvas id="shapeCv" width="360" height="360"></canvas></div>
+<div class="panel"><canvas id="waveCv" width="620" height="360"></canvas></div>
+</div>
+<div class="stats" id="stats"></div>
+<div class="desc" id="desc"></div>
+<div class="legend">
+<span><span class="dot" style="background:#58c4dd"></span>K&ouml;rper</span>
+<span><span class="dot" style="background:#83c167"></span>Startpunkt</span>
+<span><span class="dot" style="background:#ffc53d"></span>wandernder Punkt / Welle</span>
+</div>
+<script>
+"use strict";
+var TAU = Math.PI * 2;
+
+function param(n, f){
+  var out = [];
+  for (var i = 0; i <= n; i++) out.push(f(TAU * i / n));
+  return out;
+}
+function polygon(corners, per){
+  var out = [];
+  for (var i = 0; i < corners.length - 1; i++){
+    var a = corners[i], b = corners[i+1];
+    for (var j = 0; j < per; j++){
+      var t = j / per;
+      out.push([a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t]);
+    }
+  }
+  out.push(corners[corners.length-1].slice());
+  return out;
+}
+function superellipse(n, steps){
+  return param(steps, function(t){
+    var c = Math.cos(t), s = Math.sin(t), e = 2/n;
+    return [Math.sign(c)*Math.pow(Math.abs(c), e), Math.sign(s)*Math.pow(Math.abs(s), e)];
+  });
+}
+function star(points, rOuter, rInner){
+  var corners = [];
+  for (var k = 0; k < points*2; k++){
+    var ang = (18 + 36*k) * Math.PI/180;
+    var r = (k % 2 === 0) ? rOuter : rInner;
+    corners.push([r*Math.cos(ang), r*Math.sin(ang)]);
+  }
+  corners.push(corners[0].slice());
+  return polygon(corners, 160);
+}
+
+var SHAPES = {
+  kreis: {
+    pts: param(1440, function(t){ return [Math.cos(t), Math.sin(t)]; }),
+    desc: "Das Abrollbild des Einheitskreises ist genau die Sinusfunktion: y = sin(s). Kein anderer K\u00f6rper liefert eine reine Sinuswelle."
+  },
+  quadrat: {
+    pts: polygon([[1,0],[1,1],[-1,1],[-1,-1],[1,-1],[1,0]], 240),
+    desc: "Trapezwelle: Auf der oberen und unteren Kante ist der Rand waagerecht, die H\u00f6he bleibt konstant (Plateaus bei +1 und \u22121). An den Seitenkanten steigt und f\u00e4llt die H\u00f6he geradlinig, mit Steigung \u00b11, dem gr\u00f6\u00dftm\u00f6glichen Wert."
+  },
+  raute: {
+    pts: polygon([[1,0],[0,1],[-1,0],[0,-1],[1,0]], 300),
+    desc: "Dreieckswelle: Keine Kante ist waagerecht, also gibt es keine Plateaus. Die ganze Welle besteht aus steigenden und fallenden Geradenst\u00fccken (Steigung \u00b11/\u221a2 \u2248 \u00b10,71)."
+  },
+  ellipseB: {
+    pts: param(1440, function(t){ return [2*Math.cos(t), Math.sin(t)]; }),
+    desc: "Die breite Ellipse: Oben und unten ist der Rand fast waagerecht, die H\u00f6he verweilt dort vergleichsweise lange. Die Welle wird dadurch trapezf\u00f6rmiger als der Sinus."
+  },
+  ellipseH: {
+    pts: param(1440, function(t){ return [0.5*Math.cos(t), Math.sin(t)]; }),
+    desc: "Die hohe Ellipse: Der Rand besteht fast nur aus steilen Passagen, die H\u00f6he \u00e4ndert sich fast \u00fcberall gleich schnell. Die Welle wird dreieckiger als der Sinus."
+  },
+  super4: {
+    pts: superellipse(4, 1440),
+    desc: "Die Superellipse |x|\u2074 + |y|\u2074 = 1 liegt zwischen Kreis (n=2) und Quadrat (n\u2192\u221e), ihre Welle entsprechend zwischen Sinus- und Trapezwelle. Mit n=1 erh\u00e4lt man die Raute, mit n=2 den Kreis."
+  },
+  stern: {
+    pts: star(5, 1, 0.42),
+    desc: "Zickzackwelle: Pro Runde entstehen f\u00fcnf Zackenspitzen. Die H\u00f6he jeder Spitze (1; 0,31; 0,31; \u22120,81; \u22120,81) liest man direkt am Stern ab. Alle Kanten sind gerade, also ist die Welle st\u00fcckweise linear."
+  }
+};
+
+function build(def){
+  var pts = def.pts;
+  var cum = [0];
+  for (var i = 1; i < pts.length; i++){
+    cum.push(cum[i-1] + Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]));
+  }
+  var P = cum[cum.length-1];
+  var N = 1600;
+  var res = [];
+  var j = 0;
+  for (var i2 = 0; i2 <= N; i2++){
+    var s = P * i2 / N;
+    while (j < cum.length - 2 && cum[j+1] < s) j++;
+    var seg = cum[j+1] - cum[j];
+    var t = seg > 0 ? (s - cum[j]) / seg : 0;
+    res.push({
+      s: s,
+      x: pts[j][0] + (pts[j+1][0]-pts[j][0]) * t,
+      y: pts[j][1] + (pts[j+1][1]-pts[j][1]) * t
+    });
+  }
+  var maxSlope = 0;
+  for (var i3 = 0; i3 < N; i3++){
+    var sl = Math.abs(res[i3+1].y - res[i3].y) / (P / N);
+    if (sl > maxSlope) maxSlope = sl;
+  }
+  return { res: res, P: P, maxSlope: maxSlope, desc: def.desc };
+}
+
+var cur = null, d = 0, playing = true, laps = 0;
+
+function at(dist){
+  var res = cur.res, P = cur.P;
+  var u = Math.max(0, Math.min(dist, P)) / P * (res.length - 1);
+  var i = Math.min(Math.floor(u), res.length - 2);
+  var t = u - i;
+  return {
+    x: res[i].x + (res[i+1].x - res[i].x) * t,
+    y: res[i].y + (res[i+1].y - res[i].y) * t
+  };
+}
+
+var shapeCv = document.getElementById("shapeCv");
+var waveCv = document.getElementById("waveCv");
+var SW = 360, SH = 360, WW = 620, WH = 360;
+var dpr = Math.min(window.devicePixelRatio || 1, 2);
+function setup(cv, w, h){
+  cv.style.width = w + "px";
+  cv.style.height = h + "px";
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+  var ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+var sctx = setup(shapeCv, SW, SH);
+var wctx = setup(waveCv, WW, WH);
+
+function drawArrow(ctx, x, y, ang){
+  ctx.strokeStyle = "#83c167";
+  ctx.fillStyle = "#83c167";
+  ctx.lineWidth = 1.6;
+  var tipX = x + 9*Math.cos(ang), tipY = y + 9*Math.sin(ang);
+  ctx.beginPath();
+  ctx.moveTo(x - 7*Math.cos(ang), y - 7*Math.sin(ang));
+  ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(tipX - 7*Math.cos(ang-0.5), tipY - 7*Math.sin(ang-0.5));
+  ctx.lineTo(tipX - 7*Math.cos(ang+0.5), tipY - 7*Math.sin(ang+0.5));
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawShape(){
+  var ctx = sctx;
+  ctx.clearRect(0, 0, SW, SH);
+  var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, p, i;
+  for (i = 0; i < cur.res.length; i++){
+    p = cur.res[i];
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  var pad = 46;
+  var sc = Math.min((SW - 2*pad)/(maxX - minX), (SH - 2*pad)/(maxY - minY));
+  var cx = (minX + maxX)/2, cy = (minY + maxY)/2;
+  function X(x){ return SW/2 + (x - cx)*sc; }
+  function Y(y){ return SH/2 - (y - cy)*sc; }
+
+  ctx.strokeStyle = "#2a3240";
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(10, Y(0)); ctx.lineTo(SW-10, Y(0)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(X(0), 10); ctx.lineTo(X(0), SH-10); ctx.stroke();
+  ctx.fillStyle = "#5a6473";
+  ctx.font = "12px system-ui";
+  ctx.fillText("x", SW-16, Y(0)-6);
+  ctx.fillText("y", X(0)+6, 16);
+
+  ctx.strokeStyle = "#58c4dd";
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(X(cur.res[0].x), Y(cur.res[0].y));
+  for (i = 4; i < cur.res.length; i += 4) ctx.lineTo(X(cur.res[i].x), Y(cur.res[i].y));
+  ctx.closePath();
+  ctx.stroke();
+
+  var s0 = cur.res[0];
+  ctx.fillStyle = "#83c167";
+  ctx.beginPath(); ctx.arc(X(s0.x), Y(s0.y), 4, 0, TAU); ctx.fill();
+  ctx.font = "11px system-ui";
+  ctx.fillText("Start", X(s0.x)+7, Y(s0.y)+4);
+
+  var a1 = at(cur.P*0.03), a2 = at(cur.P*0.045);
+  var ang = Math.atan2(Y(a2.y)-Y(a1.y), X(a2.x)-X(a1.x));
+  drawArrow(ctx, X(a1.x), Y(a1.y), ang);
+
+  var pt = at(d);
+  ctx.setLineDash([4,4]);
+  ctx.strokeStyle = "#5a6473";
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(X(pt.x), Y(pt.y)); ctx.lineTo(X(pt.x), Y(0)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(X(pt.x), Y(pt.y)); ctx.lineTo(X(0), Y(pt.y)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = "#ffc53d";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(X(0)-4, Y(pt.y)); ctx.lineTo(X(0)+4, Y(pt.y)); ctx.stroke();
+
+  ctx.fillStyle = "#ffc53d";
+  ctx.shadowColor = "#ffc53d";
+  ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.arc(X(pt.x), Y(pt.y), 5, 0, TAU); ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function drawWave(){
+  var ctx = wctx;
+  ctx.clearRect(0, 0, WW, WH);
+  var mL = 48, mR = 18, mT = 18, mB = 44;
+  function X(s){ return mL + (s/cur.P)*(WW - mL - mR); }
+  var ySpan = 1.3;
+  var sy = (WH - mT - mB)/(2*ySpan);
+  var yMid = mT + (WH - mT - mB)/2;
+  function Y(y){ return yMid - y*sy; }
+  var i, gy;
+
+  ctx.font = "11px system-ui";
+  var gys = [-1, -0.5, 0, 0.5, 1];
+  for (i = 0; i < gys.length; i++){
+    gy = gys[i];
+    ctx.strokeStyle = (gy === 0) ? "#39424f" : "#232b36";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(mL, Y(gy)); ctx.lineTo(WW - mR, Y(gy)); ctx.stroke();
+    ctx.fillStyle = "#5a6473";
+    ctx.fillText(String(gy), 26, Y(gy)+4);
+  }
+  ctx.fillStyle = "#8b949e";
+  ctx.fillText("H\u00f6he", 8, mT+2);
+  ctx.fillStyle = "#5a6473";
+  ctx.fillText("0", X(0)-3, Y(0)+16);
+  ctx.fillText("P = " + cur.P.toFixed(2), X(cur.P)-46, Y(0)+16);
+  ctx.strokeStyle = "#39424f";
+  ctx.beginPath(); ctx.moveTo(X(cur.P), Y(0)); ctx.lineTo(X(cur.P), Y(0)+5); ctx.stroke();
+  ctx.fillStyle = "#8b949e";
+  ctx.fillText("zur\u00fcckgelegter Weg s (eine volle Runde = eine Periode)", mL+50, WH-10);
+
+  if (document.getElementById("preview").checked){
+    ctx.strokeStyle = "rgba(255,197,61,0.28)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(X(cur.res[0].s), Y(cur.res[0].y));
+    for (i = 4; i < cur.res.length; i += 4) ctx.lineTo(X(cur.res[i].s), Y(cur.res[i].y));
+    ctx.stroke();
+  }
+
+  var pt = at(d);
+  ctx.strokeStyle = "#ffc53d";
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(X(0), Y(cur.res[0].y));
+  for (i = 0; i < cur.res.length && cur.res[i].s <= d; i += 2){
+    ctx.lineTo(X(cur.res[i].s), Y(cur.res[i].y));
+  }
+  ctx.lineTo(X(Math.min(d, cur.P)), Y(pt.y));
+  ctx.stroke();
+
+  ctx.setLineDash([4,4]);
+  ctx.strokeStyle = "#5a6473";
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(X(d), Y(pt.y)); ctx.lineTo(X(d), Y(0)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(mL, Y(pt.y)); ctx.lineTo(X(d), Y(pt.y)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = "#ffc53d";
+  ctx.shadowColor = "#ffc53d";
+  ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.arc(X(d), Y(pt.y), 5, 0, TAU); ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+var statsEl = document.getElementById("stats");
+var descEl = document.getElementById("desc");
+function updateStats(){
+  var pt = at(d);
+  statsEl.innerHTML = "Runde <b>" + (laps + 1) + "</b> \u00b7 s = <b>" + d.toFixed(2) + "</b> \u00b7 H\u00f6he y = <b>" + pt.y.toFixed(2) +
+    "</b> &nbsp;|&nbsp; Umfang P = <b>" + cur.P.toFixed(3) + "</b> = Periodenl\u00e4nge der Welle" +
+    " &nbsp;|&nbsp; gr\u00f6\u00dfte Steigung der Welle: <b>" + cur.maxSlope.toFixed(2) + "</b> (nie gr\u00f6\u00dfer als 1)";
+}
+
+var shapeSel = document.getElementById("shape");
+var speedEl = document.getElementById("speed");
+var playBtn = document.getElementById("play");
+var resetBtn = document.getElementById("reset");
+
+function setShape(){
+  cur = build(SHAPES[shapeSel.value]);
+  d = 0;
+  laps = 0;
+  descEl.textContent = cur.desc;
+}
+shapeSel.addEventListener("change", setShape);
+resetBtn.addEventListener("click", function(){ d = 0; laps = 0; });
+playBtn.addEventListener("click", function(){
+  playing = !playing;
+  playBtn.textContent = playing ? "Pause" : "Weiter";
+});
+
+setShape();
+var last = performance.now();
+function frame(now){
+  var dt = Math.min((now - last)/1000, 0.1);
+  last = now;
+  if (playing){
+    d += (cur.P/14) * parseFloat(speedEl.value) * dt;
+    if (d >= cur.P){ d -= cur.P; laps++; }
+  }
+  drawShape();
+  drawWave();
+  updateStats();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

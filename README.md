@@ -14,6 +14,7 @@ Diese Sammlung enthält eigenständige browserbasierte Lernanwendungen für den 
 | Untersumme U₄ und Bestand | Gezieltes Training zur Untersumme mit vier Teilintervallen und zur Bestandsberechnung | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/U_4_Berechnung_Uebung.html) |
 | Wasserhahn-Modell | Den Zusammenhang zwischen Änderungsrate und Bestand veranschaulichen | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Wasserzuleitung.html) |
 | Biquadratische Gleichungen | Substitution t = x² mit synchronisierten Graphen, Spur-Animation und Rechenweg | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Biquadratische_Gleichungen_Substitution.html) |
+| Vom Körper zur Welle | Abrollbild: Höhe eines gleichmäßig wandernden Punkts über den zurückgelegten Weg (Kreis, Quadrat, Raute, Ellipsen, Superellipse, Stern) | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Koerper_zur_Welle.html) |
 
 ## Didaktische Idee
 
