@@ -152,6 +152,7 @@ svg {
     zwei das Verhalten im Bereich der y-Achse.
     <strong>Achtung: 2 der 6 Teile gehören nicht zu dieser Funktion!</strong>
     Die Lösung wird nicht angezeigt – erkenne den richtigen Graphen an der Funktionsgleichung.
+    Du kannst die Teile überall in ihrer Fläche anfassen und ziehen.
   </p>
   <div class="controls">
     <label for="typeSelect">Aufgabentyp:</label>
@@ -791,8 +792,14 @@ function renderTask() {
     const a = clampLo(STRIPS[def.strip][0]), b = clampHi(STRIPS[def.strip][1]);
     const d = buildPath(def.fn, a, b);
     const g = el('g', { class: 'piece', 'data-idx': idx }, svg);
-    el('path', { d: d, fill: 'none', stroke: PIECE_COLOR, 'stroke-width': 6.5, 'stroke-linecap': 'round' }, g);
+    const vis = el('path', { d: d, fill: 'none', stroke: PIECE_COLOR, 'stroke-width': 6.5, 'stroke-linecap': 'round' }, g);
     const bb = g.getBBox();
+    // große transparente Anfassfläche: das ganze Rechteck um den Schnipsel (greifbar auch neben der Linie)
+    const hit = el('rect', {
+      x: bb.x - 12, y: bb.y - 12, width: bb.width + 24, height: bb.height + 24,
+      fill: '#000', 'fill-opacity': 0, 'pointer-events': 'all', class: 'hitbox'
+    }, g);
+    g.insertBefore(hit, vis); // Fläche unter die sichtbare Linie legen
     pieces.push({
       g: g, strip: def.strip, wrong: def.wrong, fn: def.fn,
       slot: idx, zone: -1,
@@ -836,9 +843,11 @@ function stripAt(px, py) {
   return -1;
 }
 
-/* Zone anhand des Teils bestimmen: Überlappung des Stück-Rechtecks mit dem
-   Zonen-Rechteck (≥ 25 %) ODER Stück-Mitte innerhalb der Toleranz.
-   Bevorzugt wird die Zone mit der größten Überlappung. */
+/* Zone anhand des Teils bestimmen:
+   - vertikal (y): Stück-Mitte muss innerhalb der Toleranz (0,5 Einheiten bzw. 24 px)
+     am Plot liegen, sonst gilt der Wurf als "zurück in den Kasten".
+   - horizontal (x): Mitte innerhalb der Toleranz ODER ≥ 25 % des Stück-Rechtecks
+     überlappen die Zone. Bevorzugt: Mitte in der Zone, dann größte Überlappung. */
 function zoneForPiece(piece, tol) {
   const wx0 = piece.px + (piece.bbX - piece.bx);   // Welt-Rechteck des Stücks
   const wy0 = piece.py + (piece.bbY - piece.by);
@@ -846,7 +855,8 @@ function zoneForPiece(piece, tol) {
   const my0 = (OY - (wy0 + piece.bbH)) / SY, my1 = (OY - wy0) / SY;
   const pcx = (mx0 + mx1) / 2, pcy = (my0 + my1) / 2;
   const tolY = Math.max(tol, 24 / SY);
-  let best = -1, bestFrac = -1, bestCenterOk = false;
+  if (pcy < YMIN - tolY || pcy > YMAX + tolY) return -1;
+  let best = -1, bestScore = -Infinity;
   for (let i = 0; i < STRIPS.length; i++) {
     const lo = clampLo(STRIPS[i][0]), hi = clampHi(STRIPS[i][1]);
     const ow = Math.max(0, Math.min(mx1, hi) - Math.max(mx0, lo));
@@ -854,14 +864,11 @@ function zoneForPiece(piece, tol) {
     const area = Math.max(1e-9, (mx1 - mx0) * (my1 - my0));
     const frac = (ow * oh) / area;
     const dx = pcx < lo ? lo - pcx : pcx > hi ? pcx - hi : 0;
-    const dy = pcy < YMIN ? YMIN - pcy : pcy > YMAX ? pcy - YMAX : 0;
-    const centerOk = dx <= tol && dy <= tolY;
-    if (frac > bestFrac || (frac === bestFrac && centerOk && !bestCenterOk)) {
-      best = i; bestFrac = frac; bestCenterOk = centerOk;
-    }
+    if (dx > tol && frac < 0.25) continue;
+    const score = (dx === 0 ? 1000 : 0) + frac * 100 - dx;
+    if (score > bestScore) { best = i; bestScore = score; }
   }
-  if (bestFrac >= 0.25 || bestCenterOk) return best;
-  return -1;
+  return best;
 }
 function clearHover() {
   svg.querySelectorAll('.zone.hover').forEach(z => z.classList.remove('hover'));
