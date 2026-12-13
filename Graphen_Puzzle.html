@@ -178,6 +178,13 @@ svg {
   <details id="howto">
     <summary>Merkhilfe: Woran erkennt man das an der Funktionsgleichung?</summary>
     <div>
+      <h3>Was sagt welcher Term der Funktionsgleichung?</h3>
+      <ul>
+        <li><strong>Höchste Potenz</strong> = Grad; ihr Koeffizient ist der <strong>Leitkoeffizient</strong>. Beide zusammen bestimmen das <strong>Verhalten im Unendlichen</strong> (siehe unten).</li>
+        <li><strong>Term mit dem kleinsten Exponenten</strong> bestimmt das <strong>Verhalten unmittelbar an der y-Achse</strong> (siehe unten).</li>
+        <li><strong>Absolutglied</strong> (die Zahl ohne x) ist der <strong>y-Achsenabschnitt</strong>: Setze x = 0 ein, dann ist f(0) genau dieser Wert.</li>
+        <li><strong>An den Exponenten erkennt man die Symmetrie</strong>: nur gerade Exponenten → achsensymmetrisch zur y-Achse; nur ungerade → punktsymmetrisch zum Punkt (0&nbsp;|&nbsp;f(0)); gemischt → keine Symmetrie.</li>
+      </ul>
       <h3>Verhalten im Unendlichen (die 2 äußeren Teile)</h3>
       <ul>
         <li><strong>Gerader Grad</strong> (2 oder 4) und <strong>a &gt; 0</strong>: beide Äste gehen nach oben (+∞).</li>
@@ -186,10 +193,17 @@ svg {
         <li><strong>Ungerader Grad</strong> und <strong>a &lt; 0</strong>: links nach +∞, rechts nach −∞.</li>
         <li><strong>e-Funktion</strong> a·e^(kx) + c: auf einer Seite nähert sich der Graph der waagerechten Asymptote y&nbsp;=&nbsp;c, auf der anderen wächst oder fällt er steil.</li>
       </ul>
-      <h3>Bereich der y-Achse (die 2 inneren Teile)</h3>
+      <h3>Verhalten im Bereich der y-Achse (die 2 inneren Teile)</h3>
       <ul>
-        <li>Setze <strong>x = 0</strong> ein: f(0) ist der y-Achsenabschnitt – an diesem Punkt (0&nbsp;|&nbsp;f(0)) treffen die beiden inneren Teile aufeinander.</li>
-        <li>Die Steigung an der y-Achse (positiv oder negativ) zeigt, wie die inneren Teile weiterlaufen.</li>
+        <li><strong>Absolutglied einsetzen</strong>: Setze x = 0 ein – f(0) ist der y-Achsenabschnitt, an diesem Punkt (0&nbsp;|&nbsp;f(0)) treffen die beiden inneren Teile aufeinander.</li>
+        <li><strong>Term mit dem kleinsten Exponenten</strong> sagt, wie der Graph dort durchgeht:
+          <ul>
+            <li><strong>x¹ ist dabei</strong> (kleinster Exponent 1): Der Graph <strong>schneidet</strong> die y-Achse schräg – die Zahl vor x ist genau die Steigung an dieser Stelle.</li>
+            <li><strong>Kleinster Exponent 2</strong> (kein reiner x-Term): Die Tangente an der y-Achse ist <strong>waagerecht</strong> (f′(0) = 0) – dort liegt ein Hoch-, Tief- oder Sattelpunkt, die inneren Teile berühren die Achse flach wie ein Scheitel.</li>
+            <li><strong>Kleinster Exponent 3</strong> (kein x- und kein x²-Term): waagerechte Tangente, der Graph geht <strong>S-förmig</strong> durch (Sattelpunkt).</li>
+          </ul>
+        </li>
+        <li><strong>e-Funktion</strong> a·e^(kx) + c: Sie schneidet die y-Achse schräg mit der Steigung a·k.</li>
       </ul>
       <h3>Symmetrie</h3>
       <ul>
@@ -392,6 +406,38 @@ function makeDistractors(task) {
   return picked;
 }
 
+/* ================= Verhalten an der y-Achse ================= */
+/* Term mit dem kleinsten Exponenten > 0 (bestimmt das Verhalten direkt an der y-Achse) */
+function lowestTerm(t) {
+  let terms = [];
+  if (t.type === 'poly2') terms = [[t.a, 2], [t.b, 1]];
+  else if (t.type === 'poly3') terms = [[t.a, 3], [t.b, 2], [t.c, 1]];
+  else if (t.type === 'poly4') terms = [[t.a, 4], [t.b, 2]];
+  else if (t.type === 'poly4g') terms = [[t.a, 4], [t.b, 3], [t.c, 2], [t.d, 1]];
+  else return null; // e-Funktion separat
+  const nz = terms.filter(tr => tr[0] !== 0);
+  if (!nz.length) return null;
+  nz.sort((u, v) => u[1] - v[1]);
+  return { pow: nz[0][1], coef: nz[0][0] };
+}
+
+/* Verhalten im Bereich der y-Achse: Absolutglied = y-Achsenabschnitt,
+   Term mit kleinstem Exponent = Steigung/Tangentenverhalten dort */
+function yAxisBehaviorText(t) {
+  if (t.type === 'exp') {
+    return 'Direkt an der y-Achse: Der Graph schneidet sie schräg mit der Steigung f′(0) = a·k = ' + fmtNum(t.a * t.k) + '.';
+  }
+  const lt = lowestTerm(t);
+  if (!lt) return '';
+  if (lt.pow === 1) {
+    return 'Der Term mit dem kleinsten Exponenten ist x¹ mit dem Koeffizienten ' + fmtNum(lt.coef) + ': Der Graph schneidet die y-Achse schräg, genau mit dieser Steigung.';
+  }
+  if (lt.pow % 2 === 0) {
+    return 'Der kleinste vorkommende Exponent ist ' + lt.pow + ' (kein reiner x-Term): Die Tangente an der y-Achse ist waagerecht (f′(0) = 0) – dort liegt ein Hoch-, Tiefpunkt oder Sattelpunkt, die inneren Teile berühren die Achse flach.';
+  }
+  return 'Der kleinste vorkommende Exponent ist 3: An der y-Achse ist die Tangente waagerecht, der Graph geht dort S-förmig durch (Sattelpunkt).';
+}
+
 /* ================= Erklärung ================= */
 function explanationLines(t) {
   const L = [];
@@ -468,10 +514,11 @@ function explanationLines(t) {
     L.push('f(0) = a + c = ' + fmtNum(t.a + t.c) + ': Schnittpunkt mit der y-Achse bei (0 | ' + fmtNum(t.a + t.c) + ').');
     L.push('Monotonie: f ist streng monoton ' + (t.a * t.k > 0 ? 'steigend' : 'fallend') + ', denn a·k = ' + fmtNum(t.a * t.k) + (t.a * t.k > 0 ? ' > 0.' : ' < 0.'));
   }
+  const yb = yAxisBehaviorText(t);
+  if (yb) L.push(yb);
   L.push('Die 2 übrigen Teile im Kasten gehören zu einer anderen Funktion – sie passen in keinen der 4 Streifen.');
   return L;
 }
-
 /* ================= Tipps (gestuft) ================= */
 function taskTips(t) {
   const tips = [];
@@ -499,6 +546,8 @@ function taskTips(t) {
     else L.push('Der rechte äußere Teil läuft auf Höhe der Asymptote y = ' + fmtNum(t.c) + ' in die Waagerechte' + (t.a > 0 ? ', der linke steigt nach links steil an.' : ', der linke fällt nach links steil ab.'));
   }
   L.push('Setze x = 0 ein: f(0) = ' + fmtNum(t.fn(0)) + ' – die beiden inneren Teile müssen sich an der y-Achse genau in diesem Punkt treffen.');
+  const ybTip = yAxisBehaviorText(t);
+  if (ybTip) L.push(ybTip);
   if (t.type === 'poly2' || t.type === 'poly4') {
     L.push(t.b === 0
       ? 'Nur gerade Potenzen: Der Graph ist achsensymmetrisch zur y-Achse – die beiden inneren Teile sind Spiegelbilder voneinander.'
@@ -877,6 +926,8 @@ window.MathePuzzle = {
   findExtrema: findExtrema,
   explanationLines: explanationLines,
   taskTips: taskTips,
+  yAxisBehaviorText: yAxisBehaviorText,
+  lowestTerm: lowestTerm,
   stripAt: stripAt,
   zoneForPiece: zoneForPiece,
   DROP_TOL: DROP_TOL,
