@@ -229,11 +229,12 @@ svg {
 const VW = 1040, VH = 760;
 const TRAY = { x: 10, y: 8, w: 1020, h: 104 };
 const PLOT = { x: 40, y: 120, w: 960, h: 600 };
-const XMIN = -4, XMAX = 4, YMIN = -6, YMAX = 6;
-const SX = PLOT.w / (XMAX - XMIN);          // 80 px pro Einheit
-const SY = PLOT.h / (YMAX - YMIN);          // 50 px pro Einheit
-const OX = PLOT.x + PLOT.w / 2;              // 520
-const OY = PLOT.y + PLOT.h / 2;              // 420
+const XMIN = -4, XMAX = 4;
+const SX = PLOT.w / (XMAX - XMIN);          // 120 px pro Einheit in x
+const OX = PLOT.x + PLOT.w / 2;              // 520: SVG-x der y-Achse
+let YMIN = -6, YMAX = 6;                      // wird pro Aufgabe angepasst (adaptives Fenster)
+let SY = PLOT.h / (YMAX - YMIN);              // px pro Einheit in y
+let OY = PLOT.y + PLOT.h / 2;                 // SVG-y der x-Achse
 const X2S = x => OX + SX * x;
 const Y2S = y => OY - SY * y;
 const S2X = px => (px - OX) / SX;
@@ -281,8 +282,8 @@ function eqExp(a, k, c) {
   return s;
 }
 
-/* Erzeugt eine zufällige Funktion: Polynom 2./3. Grades oder e-Funktion */
-function randomFn(type) {
+/* Erzeugt eine zufällige Funktion: Polynom 2./3./4. Grades (auch biquadratisch) oder e-Funktion */
+function rawFn(type) {
   if (type === 'poly2') {
     const a = choice([0.25, 0.5, 1, -0.25, -0.5, -1]);
     const b = choice([-1, 0, 1]);
@@ -303,18 +304,12 @@ function randomFn(type) {
     return { type, a, b, c, fn: x => a * x * x * x * x + b * x * x + c, eq: eqPoly([[a, 4], [b, 2], [c, 0]]) };
   }
   if (type === 'poly4g') { // allgemeines Polynom 4. Grades
-    for (let tries = 0; tries < 80; tries++) {
-      const a = choice([0.1, 0.15, 0.2, -0.1, -0.15, -0.2]);
-      const b = choice([-0.3, -0.15, 0, 0.15, 0.3]);
-      const c = choice([-0.8, -0.4, 0, 0.4, 0.8]);
-      const d = choice([-1.5, -0.75, 0, 0.75, 1.5]);
-      const e = choice([-2, -1, 0, 1, 2]);
-      const fn = x => a * x * x * x * x + b * x * x * x + c * x * x + d * x + e;
-      if (visibleEnough(fn)) {
-        return { type, a, b, c, d, e, fn: fn, eq: eqPoly([[a, 4], [b, 3], [c, 2], [d, 1], [e, 0]]) };
-      }
-    }
-    return randomFn('poly4'); // Fallback: biquadratisch
+    const a = choice([0.1, 0.15, 0.2, -0.1, -0.15, -0.2]);
+    const b = choice([-0.3, -0.15, 0, 0.15, 0.3]);
+    const c = choice([-0.8, -0.4, 0, 0.4, 0.8]);
+    const d = choice([-1.5, -0.75, 0, 0.75, 1.5]);
+    const e = choice([-2, -1, 0, 1, 2]);
+    return { type, a, b, c, d, e, fn: x => a * x * x * x * x + b * x * x * x + c * x * x + d * x + e, eq: eqPoly([[a, 4], [b, 3], [c, 2], [d, 1], [e, 0]]) };
   }
   // exp
   const a = choice([0.5, 1, -0.5, -1]);
@@ -323,19 +318,36 @@ function randomFn(type) {
   return { type: 'exp', a, k, c, fn: x => a * Math.exp(k * x) + c, eq: eqExp(a, k, c) };
 }
 
-/* Genug des Graphen im Sichtfenster? (sonst wäre ein Teil fast unsichtbar) */
-function visibleEnough(fn) {
-  for (const s of STRIPS) {
-    const a = clampLo(s[0]), b = clampHi(s[1]);
-    let vis = 0;
-    const N = 50;
-    for (let i = 0; i <= N; i++) {
-      const y = fn(a + (b - a) * i / N);
-      if (isFinite(y) && Math.abs(y) <= YMAX) vis++;
-    }
-    if (vis / (N + 1) < 0.25) return false;
+/* Sichtfenster in y-Richtung so bestimmen, dass der komplette Graph
+   über dem x-Bereich sichtbar ist (inkl. Extremstellen und y-Achsenabschnitt) */
+function niceCeil(v) {
+  const steps = [1, 2, 4, 5, 8, 10, 15, 20, 25, 30];
+  for (const s of steps) if (v <= s) return s;
+  return Math.ceil(v);
+}
+function computeView(t) {
+  let maxV = 0, minV = 0;
+  for (let x = XMIN; x <= XMAX + 1e-9; x += 0.05) {
+    const y = t.fn(x);
+    if (isFinite(y)) { if (y > maxV) maxV = y; if (y < minV) minV = y; }
   }
-  return true;
+  for (const p of findExtrema(t.fn)) {
+    const y = t.fn(p.x);
+    if (isFinite(y)) { if (y > maxV) maxV = y; if (y < minV) minV = y; }
+  }
+  const yMax = Math.max(3, niceCeil(maxV * 1.08));
+  const yMin = Math.min(-3, -niceCeil(-minV * 1.08));
+  return { yMin, yMax };
+}
+
+function randomFn(type) {
+  for (let tries = 0; tries < 80; tries++) {
+    const t = rawFn(type);
+    const view = computeView(t);
+    // Fenster darf nicht zu hoch werden, sonst wird der Graph unleserlich flach
+    if (view.yMax <= 30 && view.yMin >= -30) return Object.assign(t, { view: view });
+  }
+  return Object.assign(rawFn(type), { view: { yMin: -30, yMax: 30 } });
 }
 
 function generateTask(filter) {
@@ -660,6 +672,12 @@ function renderTask() {
   tipList.innerHTML = '';
   tipsEl.classList.add('hidden');
 
+  // adaptives Sichtfenster: y-Bereich an die aktuelle Aufgabe anpassen
+  YMIN = task.view.yMin;
+  YMAX = task.view.yMax;
+  SY = PLOT.h / (YMAX - YMIN);
+  OY = PLOT.y + PLOT.h * YMAX / (YMAX - YMIN);
+
   const defs = el('defs', {}, svg);
   const marker = el('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, defs);
   el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#455a64' }, marker);
@@ -670,8 +688,9 @@ function renderTask() {
     if (x === 0) continue;
     el('line', { x1: X2S(x), y1: PLOT.y, x2: X2S(x), y2: PLOT.y + PLOT.h, class: 'grid' }, svg);
   }
-  for (let y = Math.ceil(YMIN); y <= YMAX; y++) {
-    if (y === 0) continue;
+  const yStep = (YMAX - YMIN) > 28 ? 5 : (YMAX - YMIN) > 14 ? 2 : 1;
+  for (let y = Math.ceil(YMIN); y <= Math.floor(YMAX); y++) {
+    if (y === 0 || y % yStep !== 0) continue;
     el('line', { x1: PLOT.x, y1: Y2S(y), x2: PLOT.x + PLOT.w, y2: Y2S(y), class: 'grid' }, svg);
   }
 
@@ -688,8 +707,8 @@ function renderTask() {
     const t = el('text', { x: X2S(x), y: OY + 16, 'text-anchor': 'middle', class: 'tick' }, svg);
     t.textContent = x;
   }
-  for (let y = Math.ceil(YMIN); y <= YMAX; y++) {
-    if (y === 0) continue;
+  for (let y = Math.ceil(YMIN); y <= Math.floor(YMAX); y++) {
+    if (y === 0 || y % yStep !== 0) continue;
     const t = el('text', { x: OX - 8, y: Y2S(y) + 4, 'text-anchor': 'end', class: 'tick' }, svg);
     t.textContent = y;
   }
@@ -773,13 +792,15 @@ function stripAt(px, py) {
 function zoneForPiece(piece, tol) {
   const mx = S2X(piece.px);
   const my = (OY - piece.py) / SY;
+  const tolY = Math.max(tol, 24 / SY); // y-Toleranz: mind. 0,5 Einheiten bzw. 24 px
   let best = -1, bestDist = Infinity;
   for (let i = 0; i < STRIPS.length; i++) {
     const lo = clampLo(STRIPS[i][0]), hi = clampHi(STRIPS[i][1]);
     const dx = mx < lo ? lo - mx : mx > hi ? mx - hi : 0;
     const dy = my < YMIN ? YMIN - my : my > YMAX ? my - YMAX : 0;
-    const dist = Math.max(dx, dy);
-    if (dist <= tol && dist < bestDist) { best = i; bestDist = dist; }
+    if (dx > tol || dy > tolY) continue;
+    const dist = dx + dy;
+    if (dist < bestDist) { best = i; bestDist = dist; }
   }
   return best;
 }
@@ -928,6 +949,7 @@ window.MathePuzzle = {
   taskTips: taskTips,
   yAxisBehaviorText: yAxisBehaviorText,
   lowestTerm: lowestTerm,
+  get view() { return { YMIN: YMIN, YMAX: YMAX, SY: SY, OY: OY }; },
   stripAt: stripAt,
   zoneForPiece: zoneForPiece,
   DROP_TOL: DROP_TOL,
