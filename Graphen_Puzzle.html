@@ -336,8 +336,8 @@ function computeView(t) {
     const y = t.fn(p.x);
     if (isFinite(y)) { if (y > maxV) maxV = y; if (y < minV) minV = y; }
   }
-  const yMax = Math.max(3, niceCeil(maxV * 1.08));
-  const yMin = Math.min(-3, -niceCeil(-minV * 1.08));
+  const yMax = Math.max(3, niceCeil(maxV * 1.12));
+  const yMin = Math.min(-3, -niceCeil(-minV * 1.12));
   return { yMin, yMax };
 }
 
@@ -385,9 +385,10 @@ function findExtrema(fn) {
   return res.slice(0, 3);
 }
 
-/* Zwei falsche Teile: Ableitungen der Funktion auf zufälligen Streifen,
-   aber so gewählt, dass sie nicht wie das richtige Teil aussehen. */
-function similarOnStrip(g, f, strip) {
+/* Zwei falsche Teile: Ableitungen der Funktion auf zufälligen Streifen.
+   Bedingungen: deutlich verschieden vom richtigen Teil UND komplett im
+   Sichtfenster (sonst würde das Teil am Rand abgeschnitten/geknickt aussehen). */
+function stripDist(g, f, strip) {
   const a = Math.max(STRIPS[strip][0], XMIN), b = Math.min(STRIPS[strip][1], XMAX);
   let maxD = 0;
   for (let i = 0; i <= 40; i++) {
@@ -395,28 +396,64 @@ function similarOnStrip(g, f, strip) {
     const d = Math.abs(g(x) - f(x));
     if (isFinite(d)) maxD = Math.max(maxD, d);
   }
-  return maxD < 0.8;
+  return maxD;
+}
+function withinWindowOnStrip(g, strip) {
+  const a = Math.max(STRIPS[strip][0], XMIN), b = Math.min(STRIPS[strip][1], XMAX);
+  for (let i = 0; i <= 40; i++) {
+    const y = g(a + (b - a) * i / 40);
+    if (!isFinite(y) || y > YMAX - 0.05 || y < YMIN + 0.05) return false;
+  }
+  return true;
 }
 function makeDistractors(task) {
   const f = task.fn;
+  const c0 = (YMIN + YMAX) / 2;
   const cands = [
-    x => -f(x),            // Spiegelung an der x-Achse
-    x => f(-x),             // Spiegelung an der y-Achse
-    x => f(x) + 3,         // nach oben verschoben
-    x => f(x) - 3,         // nach unten verschoben
-    randomFn(task.type).fn // andere Funktion gleichen Typs
+    x => -f(x),                    // Spiegelung an der x-Achse
+    x => f(-x),                   // Spiegelung an der y-Achse
+    x => f(x) + 3,                // nach oben verschoben
+    x => f(x) - 3,                // nach unten verschoben
+    x => c0 + 0.5 * (f(x) - c0),  // auf Fenstermitte gestaucht: liegt garantiert im Fenster
+    randomFn(task.type).fn        // andere Funktion gleichen Typs
   ];
   const picked = [];
   const used = new Set();
   let guard = 0;
-  while (picked.length < 2 && guard++ < 60) {
+  while (picked.length < 2 && guard++ < 300) {
     const gi = randInt(0, cands.length - 1);
     if (used.has(gi)) continue;
     const g = cands[gi];
     const strip = randInt(0, 3);
-    if (similarOnStrip(g, f, strip)) continue;
+    if (stripDist(g, f, strip) < 0.8) continue;   // zu ähnlich wie das richtige Teil
+    if (!withinWindowOnStrip(g, strip)) continue; // würde am Fensterrand geknickt aussehen
     used.add(gi);
-    picked.push({ fn: g, strip });
+    picked.push({ fn: g, strip: strip });
+  }
+  // Garantiert 2 Dummies: alle Kandidaten×Streifen mit genug Abstand, im Fenster bevorzugt
+  if (picked.length < 2) {
+    const combos = [];
+    for (let gi = 0; gi < cands.length; gi++) {
+      for (let s = 0; s < 4; s++) {
+        const d = stripDist(cands[gi], f, s);
+        if (d >= 0.8) combos.push({ gi: gi, s: s, d: d, inWin: withinWindowOnStrip(cands[gi], s) });
+      }
+    }
+    combos.sort((a, b) => (b.inWin - a.inWin) || (b.d - a.d));
+    for (const c of combos) {
+      if (picked.length >= 2) break;
+      if (picked.some(p => p.fn === cands[c.gi] && p.strip === c.s)) continue;
+      picked.push({ fn: cands[c.gi], strip: c.s });
+    }
+  }
+  // allerletzte Rettung: gestauchte Variante (immer im Fenster)
+  while (picked.length < 2) {
+    let bestS = 0, bestD = -1;
+    for (let s = 0; s < 4; s++) {
+      const d = stripDist(cands[4], f, s);
+      if (d > bestD) { bestD = d; bestS = s; }
+    }
+    picked.push({ fn: cands[4], strip: bestS });
   }
   return picked;
 }
