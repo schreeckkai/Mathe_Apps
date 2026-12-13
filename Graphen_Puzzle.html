@@ -937,7 +937,11 @@ function endDrag(e, cancelled) {
     zones[target] = piece;
     piece.zone = target;
     piece.g.classList.add('placed');
-    setTransform(piece, PLACE_TRANSFORM, piece.bx, piece.by);
+    if (piece.strip === target) {
+      // eigene Zone: exakt einrasten (deckungsgleich)
+      setTransform(piece, PLACE_TRANSFORM, piece.bx, piece.by);
+    }
+    // andere Zone: Teil bleibt an der Loslass-Stelle liegen – kein Sprung zur kanonischen Position
     refreshZoneMarks();
     maybeSolve();
   } else {
