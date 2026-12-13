@@ -139,6 +139,7 @@ svg {
 .axis { stroke: #455a64; stroke-width: 2; }
 .tick { font-size: 11px; fill: #78909c; }
 .tick-y0 { fill: #0b5cad; font-weight: 700; font-size: 12px; }
+.tick-neg { fill: #ef6c00; font-weight: 700; font-size: 12px; }
 
 </style>
 </head>
@@ -192,6 +193,7 @@ svg {
       <h3>Verhalten im Bereich der y-Achse (die 2 inneren Teile)</h3>
       <ul>
         <li><strong>Absolutglied einsetzen</strong>: Setze x = 0 ein – f(0) ist der y-Achsenabschnitt, an diesem Punkt (0&nbsp;|&nbsp;f(0)) treffen die beiden inneren Teile aufeinander.</li>
+        <li><strong>Zwei Markierungen an der y-Achse?</strong> Nur eine ist wirklich f(0): das <strong>Absolutglied</strong> (die Zahl ohne x) – mit seinem Vorzeichen! Die Gegenzahl ist ein Ablenker.</li>
         <li><strong>Term mit dem kleinsten Exponenten</strong> sagt, wie der Graph dort durchgeht:
           <ul>
             <li><strong>x¹ ist dabei</strong> (kleinster Exponent 1): Der Graph <strong>schneidet</strong> die y-Achse schräg – die Zahl vor x ist genau die Steigung an dieser Stelle.</li>
@@ -741,19 +743,27 @@ function renderTask() {
     const t = el('text', { x: X2S(x), y: OY + 16, 'text-anchor': 'middle', class: 'tick' }, svg);
     t.textContent = x;
   }
-  // y-Achsenabschnitt f(0) immer an der y-Achse markieren (auch abseits des Rasterschritts)
+  // y-Achsenabschnitt f(0) immer an der y-Achse markieren (auch abseits des Rasterschritts);
+  // als Distraktor zusätzlich die Gegenzahl -f(0) (roter Kreis) – Vorzeichen mitdenken!
   const y0 = task.fn(0);
+  const yn = isFinite(y0) ? -y0 : 0;
+  const drawNeg = isFinite(y0) && y0 !== 0 && yn >= YMIN && yn <= YMAX;
   for (let y = Math.ceil(YMIN); y <= Math.floor(YMAX); y++) {
-    if (y === 0 || y % yStep !== 0 || y === y0) continue;
+    if (y === 0 || y % yStep !== 0 || y === y0 || (drawNeg && y === yn)) continue;
     const t = el('text', { x: OX - 8, y: Y2S(y) + 4, 'text-anchor': 'end', class: 'tick' }, svg);
     t.textContent = y;
   }
   const zero = el('text', { x: OX - 8, y: OY + 16, 'text-anchor': 'end', class: 'tick' }, svg);
   zero.textContent = '0';
   if (isFinite(y0) && y0 !== 0) {
-    el('circle', { cx: OX, cy: Y2S(y0), r: 4.5, fill: '#0b5cad', 'pointer-events': 'none' }, svg);
+    el('circle', { cx: OX, cy: Y2S(y0), r: 4.5, fill: '#0b5cad', 'pointer-events': 'none', class: 'y0-dot' }, svg);
     const t0 = el('text', { x: OX - 10, y: Y2S(y0) + 4, 'text-anchor': 'end', class: 'tick tick-y0', 'pointer-events': 'none' }, svg);
     t0.textContent = fmtNum(Math.round(y0 * 1000) / 1000);
+  }
+  if (drawNeg) {
+    el('circle', { cx: OX, cy: Y2S(yn), r: 4.5, fill: 'none', stroke: '#ef6c00', 'stroke-width': 2.2, 'pointer-events': 'none', class: 'y0-neg' }, svg);
+    const tn = el('text', { x: OX - 10, y: Y2S(yn) + 4, 'text-anchor': 'end', class: 'tick tick-neg', 'pointer-events': 'none' }, svg);
+    tn.textContent = fmtNum(Math.round(yn * 1000) / 1000);
   }
   const xl = el('text', { x: PLOT.x + PLOT.w - 4, y: OY - 8, 'text-anchor': 'end', class: 'tick', 'font-size': '14', 'font-weight': 'bold' }, svg);
   xl.textContent = 'x';
@@ -906,9 +916,23 @@ function endDrag(e, cancelled) {
   piece.g.classList.remove('dragging');
   clearHover();
   const p = toSvg(e);
-  const target = cancelled ? -1 : zoneForPiece(piece, DROP_TOL);
-  if (target >= 0 && !zones[target]) {
-    // Zone frei -> Teil platzieren
+  let target = cancelled ? -1 : zoneForPiece(piece, DROP_TOL);
+  if (target === -1 && !cancelled) {
+    // Wurf innerhalb des Koordinatensystems (mit kleinem Rand): Teil bleibt in der
+    // passenden Zone hängen – auch wenn seine Mitte knapp daneben liegt oder es die
+    // falsche Stelle ist. Nur wer außerhalb des Plots loslässt, landet im Kasten.
+    const inPlot = p.x >= PLOT.x - 30 && p.x <= PLOT.x + PLOT.w + 30 &&
+                   p.y >= PLOT.y - 30 && p.y <= PLOT.y + PLOT.h + 30;
+    if (inPlot) {
+      const mx = Math.max(XMIN, Math.min(XMAX, S2X(piece.px)));
+      for (let i = 0; i < STRIPS.length; i++) {
+        if (mx >= STRIPS[i][0] && mx <= STRIPS[i][1]) { target = i; break; }
+      }
+    }
+  }
+  if (target >= 0) {
+    const old = zones[target];
+    if (old && old !== piece) toTray(old); // belegter Platz: Tausch, altes Teil zurück in den Kasten
     zones[target] = piece;
     piece.zone = target;
     piece.g.classList.add('placed');
@@ -916,7 +940,6 @@ function endDrag(e, cancelled) {
     refreshZoneMarks();
     maybeSolve();
   } else {
-    // keine freie Zone -> zurück in den Kasten
     toTray(piece);
     refreshZoneMarks();
   }
