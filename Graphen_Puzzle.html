@@ -664,7 +664,7 @@ function buildPath(fn, a, b) {
     const x = a + (b - a) * i / N;
     const y = fn(x);
     if (!isFinite(y) || Math.abs(y) > 1e6) { pen = false; continue; }
-    const clamped = Math.abs(y) > YMAX;
+    const clamped = y > YMAX || y < YMIN;   // beidseitig prüfen (Fenster kann unsymmetrisch sein!)
     const yc = clamped ? (y > 0 ? YMAX - 0.02 : YMIN + 0.02) : y;
     d += (pen ? 'L' : 'M') + X2S(x).toFixed(1) + ',' + Y2S(yc).toFixed(1);
     pen = !clamped;
@@ -797,6 +797,7 @@ function renderTask() {
       g: g, strip: def.strip, wrong: def.wrong, fn: def.fn,
       slot: idx, zone: -1,
       bx: bb.x + bb.width / 2, by: bb.y + bb.height / 2,
+      bbX: bb.x, bbY: bb.y, bbW: bb.width, bbH: bb.height,
       px: 0, py: 0
     });
   });
@@ -835,23 +836,32 @@ function stripAt(px, py) {
   return -1;
 }
 
-/* Zone anhand der Teil-Mitte bestimmen, mit Toleranz DROP_TOL in x und y:
-   Abstand der Mitte zum sichtbaren Zonen-Rechteck (auf den Plot begrenzt).
-   Bei Gleichstand gewinnt der nähere Streifen. */
+/* Zone anhand des Teils bestimmen: Überlappung des Stück-Rechtecks mit dem
+   Zonen-Rechteck (≥ 25 %) ODER Stück-Mitte innerhalb der Toleranz.
+   Bevorzugt wird die Zone mit der größten Überlappung. */
 function zoneForPiece(piece, tol) {
-  const mx = S2X(piece.px);
-  const my = (OY - piece.py) / SY;
-  const tolY = Math.max(tol, 24 / SY); // y-Toleranz: mind. 0,5 Einheiten bzw. 24 px
-  let best = -1, bestDist = Infinity;
+  const wx0 = piece.px + (piece.bbX - piece.bx);   // Welt-Rechteck des Stücks
+  const wy0 = piece.py + (piece.bbY - piece.by);
+  const mx0 = S2X(wx0), mx1 = S2X(wx0 + piece.bbW);
+  const my0 = (OY - (wy0 + piece.bbH)) / SY, my1 = (OY - wy0) / SY;
+  const pcx = (mx0 + mx1) / 2, pcy = (my0 + my1) / 2;
+  const tolY = Math.max(tol, 24 / SY);
+  let best = -1, bestFrac = -1, bestCenterOk = false;
   for (let i = 0; i < STRIPS.length; i++) {
     const lo = clampLo(STRIPS[i][0]), hi = clampHi(STRIPS[i][1]);
-    const dx = mx < lo ? lo - mx : mx > hi ? mx - hi : 0;
-    const dy = my < YMIN ? YMIN - my : my > YMAX ? my - YMAX : 0;
-    if (dx > tol || dy > tolY) continue;
-    const dist = dx + dy;
-    if (dist < bestDist) { best = i; bestDist = dist; }
+    const ow = Math.max(0, Math.min(mx1, hi) - Math.max(mx0, lo));
+    const oh = Math.max(0, Math.min(my1, YMAX) - Math.max(my0, YMIN));
+    const area = Math.max(1e-9, (mx1 - mx0) * (my1 - my0));
+    const frac = (ow * oh) / area;
+    const dx = pcx < lo ? lo - pcx : pcx > hi ? pcx - hi : 0;
+    const dy = pcy < YMIN ? YMIN - pcy : pcy > YMAX ? pcy - YMAX : 0;
+    const centerOk = dx <= tol && dy <= tolY;
+    if (frac > bestFrac || (frac === bestFrac && centerOk && !bestCenterOk)) {
+      best = i; bestFrac = frac; bestCenterOk = centerOk;
+    }
   }
-  return best;
+  if (bestFrac >= 0.25 || bestCenterOk) return best;
+  return -1;
 }
 function clearHover() {
   svg.querySelectorAll('.zone.hover').forEach(z => z.classList.remove('hover'));
