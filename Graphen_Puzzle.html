@@ -871,6 +871,21 @@ function zoneForPiece(piece, tol) {
   }
   return best;
 }
+/* Wurf-Ziel anhand der Stück-Mitte: Sobald die Mitte innerhalb des Plots
+   (mit DROP_MARGIN px Rand) liegt, bleibt das Teil in der passenden Zone
+   hängen – egal wo genau der Finger losgelassen hat. */
+const DROP_MARGIN = 60; // px
+function zoneForDrop(piece) {
+  const cx = piece.px, cy = piece.py;
+  if (cx < PLOT.x - DROP_MARGIN || cx > PLOT.x + PLOT.w + DROP_MARGIN ||
+      cy < PLOT.y - DROP_MARGIN || cy > PLOT.y + PLOT.h + DROP_MARGIN) return -1;
+  const mx = Math.max(XMIN, Math.min(XMAX, S2X(cx)));
+  for (let i = 0; i < STRIPS.length; i++) {
+    if (mx >= STRIPS[i][0] && mx <= STRIPS[i][1]) return i;
+  }
+  return -1;
+}
+
 function clearHover() {
   svg.querySelectorAll('.zone.hover').forEach(z => z.classList.remove('hover'));
 }
@@ -900,7 +915,7 @@ svg.addEventListener('pointerdown', e => {
 
 svg.addEventListener('pointermove', e => {
   const p = toSvg(e);
-  const hovered = drag ? zoneForPiece(drag, DROP_TOL) : -1;
+  const hovered = drag ? zoneForDrop(drag) : -1;
   svg.querySelectorAll('.zone').forEach(z => {
     z.classList.toggle('hover', +z.dataset.i === hovered);
   });
@@ -915,21 +930,7 @@ function endDrag(e, cancelled) {
   drag = null;
   piece.g.classList.remove('dragging');
   clearHover();
-  const p = toSvg(e);
-  let target = cancelled ? -1 : zoneForPiece(piece, DROP_TOL);
-  if (target === -1 && !cancelled) {
-    // Wurf innerhalb des Koordinatensystems (mit kleinem Rand): Teil bleibt in der
-    // passenden Zone hängen – auch wenn seine Mitte knapp daneben liegt oder es die
-    // falsche Stelle ist. Nur wer außerhalb des Plots loslässt, landet im Kasten.
-    const inPlot = p.x >= PLOT.x - 30 && p.x <= PLOT.x + PLOT.w + 30 &&
-                   p.y >= PLOT.y - 30 && p.y <= PLOT.y + PLOT.h + 30;
-    if (inPlot) {
-      const mx = Math.max(XMIN, Math.min(XMAX, S2X(piece.px)));
-      for (let i = 0; i < STRIPS.length; i++) {
-        if (mx >= STRIPS[i][0] && mx <= STRIPS[i][1]) { target = i; break; }
-      }
-    }
-  }
+  const target = cancelled ? -1 : zoneForDrop(piece);
   if (target >= 0) {
     const old = zones[target];
     if (old && old !== piece) toTray(old); // belegter Platz: Tausch, altes Teil zurück in den Kasten
@@ -1033,6 +1034,8 @@ window.MathePuzzle = {
   get view() { return { YMIN: YMIN, YMAX: YMAX, SY: SY, OY: OY }; },
   stripAt: stripAt,
   zoneForPiece: zoneForPiece,
+  zoneForDrop: zoneForDrop,
+  DROP_MARGIN: DROP_MARGIN,
   DROP_TOL: DROP_TOL,
   get drag() { return drag; }
 };
