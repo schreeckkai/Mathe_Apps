@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Graphen-Puzzle – Mathe Oberstufe</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: #eef2f7;
+  color: #1c2733;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+}
+
+header {
+  width: 1060px;
+  max-width: 100%;
+  padding: 14px 18px 4px;
+}
+
+h1 { font-size: 22px; margin: 0 0 4px; }
+
+#equation {
+  font-size: 30px;
+  font-weight: 700;
+  color: #0b5cad;
+  margin: 2px 0 6px;
+}
+
+.hint { margin: 0 0 10px; color: #5a6b7d; font-size: 14px; line-height: 1.45; }
+
+.controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+button, select {
+  font: inherit;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid #b9c4d0;
+  background: #fff;
+  cursor: pointer;
+}
+
+button:hover { background: #f0f5fb; }
+
+#checkBtn, #newBtn, #nextBtn {
+  background: #0b5cad;
+  border-color: #0b5cad;
+  color: #fff;
+  font-weight: 600;
+}
+#checkBtn:hover, #newBtn:hover, #nextBtn:hover { background: #094e92; }
+
+#message { min-height: 24px; font-weight: 600; margin-bottom: 6px; font-size: 15px; }
+#message.ok { color: #1b8a3a; }
+#message.warn { color: #c62828; }
+
+#explanation {
+  background: #e8f5e9;
+  border: 2px solid #1b8a3a;
+  border-radius: 12px;
+  padding: 12px 18px;
+  margin: 6px 0 10px;
+  max-width: 1000px;
+}
+#explanation h2 { margin: 0 0 8px; font-size: 18px; color: #1b8a3a; }
+#explanation ul { margin: 0 0 10px 18px; line-height: 1.55; font-size: 15px; }
+#explanation.hidden { display: none; }
+
+#tips {
+  background: #fff8e1;
+  border: 2px solid #f9a825;
+  border-radius: 12px;
+  padding: 10px 18px;
+  margin: 6px 0 10px;
+  max-width: 1000px;
+}
+#tips h2 { margin: 0 0 6px; font-size: 17px; color: #b27500; }
+#tips ol { margin: 0 0 4px 22px; line-height: 1.55; font-size: 15px; }
+#tips.hidden { display: none; }
+
+#tipBtn { background: #f9a825; border-color: #f9a825; color: #fff; font-weight: 600; }
+#tipBtn:hover { background: #e69400; }
+
+details#howto {
+  background: #fff;
+  border: 1px solid #b9c4d0;
+  border-radius: 12px;
+  padding: 8px 18px 12px;
+  margin: 4px 0 10px;
+  max-width: 1000px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+details#howto summary { cursor: pointer; font-weight: 600; color: #0b5cad; font-size: 15px; }
+details#howto h3 { margin: 12px 0 4px; font-size: 15px; color: #1c2733; }
+details#howto ul { margin: 0 0 8px 20px; }
+
+svg {
+  width: 1060px;
+  max-width: 100%;
+  height: auto;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(20, 40, 80, .08);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.zone { fill: rgba(13, 71, 161, 0.03); stroke: #90a4ae; stroke-dasharray: 5 5; }
+.zone.hover { fill: rgba(13, 71, 161, 0.15); stroke: #0b5cad; }
+.zone.occupied { fill: rgba(27, 138, 58, 0.06); }
+.zone-label { font-size: 12px; fill: #607d8b; text-anchor: middle; pointer-events: none; }
+
+.piece { cursor: grab; transition: transform .3s ease; }
+.piece.dragging { transition: none; cursor: grabbing; }
+.piece.placed { cursor: grab; }
+.piece.placed path { filter: drop-shadow(0 0 4px rgba(27, 138, 58, .65)); }
+.piece.wrong path { stroke: #c62828 !important; filter: drop-shadow(0 0 4px rgba(198, 40, 40, .7)); }
+.piece.locked { cursor: default; }
+
+.tray-box { fill: #f4f7fb; stroke: #b9c4d0; }
+.tray-label { font-size: 13px; fill: #607d8b; font-weight: 600; }
+.asym { stroke: #b0bec5; stroke-width: 1.5; stroke-dasharray: 8 6; }
+.grid { stroke: #e3e8f0; stroke-width: 1; }
+.axis { stroke: #455a64; stroke-width: 2; }
+.tick { font-size: 11px; fill: #78909c; }
+
+</style>
+</head>
+<body>
+<header>
+  <h1>Graphen-Puzzle</h1>
+  <div id="equation">f(x) = …</div>
+  <p class="hint">
+    Ziehe die Graphenteile aus dem oberen Kasten an die richtige Stelle im Koordinatensystem.
+    Zwei Teile beschreiben das Verhalten im Unendlichen (x&nbsp;→&nbsp;−∞ und x&nbsp;→&nbsp;+∞),
+    zwei das Verhalten im Bereich der y-Achse.
+    <strong>Achtung: 2 der 6 Teile gehören nicht zu dieser Funktion!</strong>
+    Die Lösung wird nicht angezeigt – erkenne den richtigen Graphen an der Funktionsgleichung.
+  </p>
+  <div class="controls">
+    <label for="typeSelect">Aufgabentyp:</label>
+    <select id="typeSelect">
+      <option value="mix">Zufällig gemischt</option>
+      <option value="poly">Nur Polynome</option>
+      <option value="exp">Nur e-Funktionen</option>
+    </select>
+    <button id="newBtn" type="button">Neue Aufgabe</button>
+    <button id="checkBtn" type="button">Prüfen</button>
+    <button id="tipBtn" type="button">Tipps</button>
+    <button id="shuffleBtn" type="button">Mischen</button>
+    <button id="resetBtn" type="button">Zurücksetzen</button>
+  </div>
+  <div id="message"></div>
+  <div id="tips" class="hidden">
+    <h2>Tipps zur aktuellen Aufgabe</h2>
+    <ol id="tipList"></ol>
+  </div>
+  <div id="explanation" class="hidden">
+    <h2>Warum ist dieser Graph richtig?</h2>
+    <ul id="explanationBody"></ul>
+    <button id="nextBtn" type="button">Neue Aufgabe</button>
+  </div>
+  <details id="howto">
+    <summary>Merkhilfe: Woran erkennt man das an der Funktionsgleichung?</summary>
+    <div>
+      <h3>Verhalten im Unendlichen (die 2 äußeren Teile)</h3>
+      <ul>
+        <li><strong>Gerader Grad</strong> (2 oder 4) und <strong>a &gt; 0</strong>: beide Äste gehen nach oben (+∞).</li>
+        <li><strong>Gerader Grad</strong> und <strong>a &lt; 0</strong>: beide Äste gehen nach unten (−∞).</li>
+        <li><strong>Ungerader Grad</strong> (3) und <strong>a &gt; 0</strong>: links nach −∞, rechts nach +∞.</li>
+        <li><strong>Ungerader Grad</strong> und <strong>a &lt; 0</strong>: links nach +∞, rechts nach −∞.</li>
+        <li><strong>e-Funktion</strong> a·e^(kx) + c: auf einer Seite nähert sich der Graph der waagerechten Asymptote y&nbsp;=&nbsp;c, auf der anderen wächst oder fällt er steil.</li>
+      </ul>
+      <h3>Bereich der y-Achse (die 2 inneren Teile)</h3>
+      <ul>
+        <li>Setze <strong>x = 0</strong> ein: f(0) ist der y-Achsenabschnitt – an diesem Punkt (0&nbsp;|&nbsp;f(0)) treffen die beiden inneren Teile aufeinander.</li>
+        <li>Die Steigung an der y-Achse (positiv oder negativ) zeigt, wie die inneren Teile weiterlaufen.</li>
+      </ul>
+      <h3>Symmetrie</h3>
+      <ul>
+        <li>Nur <strong>gerade Potenzen</strong> (x², x⁴, …): achsensymmetrisch zur y-Achse – die Teile links und rechts der y-Achse sind Spiegelbilder voneinander.</li>
+        <li>Nur <strong>ungerade Potenzen</strong> (x, x³, …): punktsymmetrisch zum Punkt (0&nbsp;|&nbsp;f(0)).</li>
+        <li><strong>Gemischt</strong> (gerade und ungerade Potenzen): keine Symmetrie.</li>
+      </ul>
+      <h3>Extremstellen (Hoch- und Tiefpunkte)</h3>
+      <ul>
+        <li>Extremstellen liegen dort, wo die Ableitung null ist: <strong>f′(x) = 0</strong>.</li>
+        <li>Biquadratische Funktionen (nur x⁴ und x²) haben bis zu <strong>3 Extremstellen</strong> (W- oder M-Form); kubische bis zu 2.</li>
+      </ul>
+    </div>
+  </details>
+</header>
+
+<svg id="board" viewBox="0 0 1040 760" xmlns="http://www.w3.org/2000/svg" aria-label="Koordinatensystem"></svg>
+
+<script>
+'use strict';
+
+/* ================= Ansicht / Koordinatensystem ================= */
+const VW = 1040, VH = 760;
+const TRAY = { x: 10, y: 8, w: 1020, h: 104 };
+const PLOT = { x: 40, y: 120, w: 960, h: 600 };
+const XMIN = -4, XMAX = 4, YMIN = -6, YMAX = 6;
+const SX = PLOT.w / (XMAX - XMIN);          // 80 px pro Einheit
+const SY = PLOT.h / (YMAX - YMIN);          // 50 px pro Einheit
+const OX = PLOT.x + PLOT.w / 2;              // 520
+const OY = PLOT.y + PLOT.h / 2;              // 420
+const X2S = x => OX + SX * x;
+const Y2S = y => OY - SY * y;
+const S2X = px => (px - OX) / SX;
+
+/* Die 4 Ziel-Streifen: außen Verhalten im Unendlichen, innen Bereich der y-Achse */
+const STRIPS = [[-Infinity, -2], [-2, 0], [0, 2], [2, Infinity]];
+const STRIP_LABELS = ['x → −∞', '−2 < x < 0', '0 < x < 2', 'x → +∞'];
+const TRAY_SCALE = 0.16;
+const DROP_TOL = 0.5;   // Toleranz in x- und y-Richtung (in Funktionseinheiten), in der ein Teil einrastet
+const PIECE_COLOR = '#1e88e5';
+const NS = 'http://www.w3.org/2000/svg';
+
+/* ================= Zufallsgeneratoren ================= */
+function randInt(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+function choice(arr) { return arr[randInt(0, arr.length - 1)]; }
+function fmtNum(n) {
+  const r = Math.round(n * 1000) / 1000;
+  return (Object.is(r, -0) ? 0 : r).toString().replace('.', ',').replace('-', '−');
+}
+
+function termStr(coef, power) {
+  const mag = Math.abs(coef);
+  if (power === 0) return fmtNum(mag);
+  let s = mag === 1 ? '' : fmtNum(mag);
+  s += power === 4 ? 'x⁴' : power === 3 ? 'x³' : power === 2 ? 'x²' : 'x';
+  return s;
+}
+function eqPoly(terms) { // terms: [[Koeffizient, Potenz], ...] absteigend; Nullen werden übersprungen
+  const ts = terms.filter(t => t[0] !== 0);
+  if (!ts.length) return 'f(x) = 0';
+  let s = 'f(x) = ';
+  ts.forEach((t, i) => {
+    const neg = t[0] < 0;
+    const body = termStr(t[0], t[1]);
+    if (i === 0) s += (neg ? '−' : '') + body;
+    else s += (neg ? ' − ' : ' + ') + body;
+  });
+  return s;
+}
+function eqExp(a, k, c) {
+  let s = 'f(x) = ';
+  s += a === 1 ? '' : a === -1 ? '−' : fmtNum(a) + '·';
+  s += 'e^(' + (k === 1 ? 'x' : fmtNum(k) + 'x') + ')';
+  if (c !== 0) s += c < 0 ? ' − ' + fmtNum(Math.abs(c)) : ' + ' + fmtNum(c);
+  return s;
+}
+
+/* Erzeugt eine zufällige Funktion: Polynom 2./3. Grades oder e-Funktion */
+function randomFn(type) {
+  if (type === 'poly2') {
+    const a = choice([0.25, 0.5, 1, -0.25, -0.5, -1]);
+    const b = choice([-1, 0, 1]);
+    const c = choice([-2, -1, 0, 1, 2]);
+    return { type, a, b, c, fn: x => a * x * x + b * x + c, eq: eqPoly([[a, 2], [b, 1], [c, 0]]) };
+  }
+  if (type === 'poly3') {
+    const a = choice([0.125, 0.25, -0.125, -0.25]);
+    const b = choice([-1, 0, 1]);
+    const c = choice([-2, -1, 0, 1, 2]);
+    const d = choice([-2, -1, 0, 1, 2]);
+    return { type, a, b, c, d, fn: x => a * x * x * x + b * x * x + c * x + d, eq: eqPoly([[a, 3], [b, 2], [c, 1], [d, 0]]) };
+  }
+  if (type === 'poly4') { // biquadratisch: nur gerade Potenzen
+    const a = choice([0.05, 0.08, 0.1, -0.05, -0.08, -0.1]);
+    const b = choice([-1.5, -1, -0.5, 0, 0.5, 1, 1.5]);
+    const c = choice([-2, -1, 0, 1, 2]);
+    return { type, a, b, c, fn: x => a * x * x * x * x + b * x * x + c, eq: eqPoly([[a, 4], [b, 2], [c, 0]]) };
+  }
+  if (type === 'poly4g') { // allgemeines Polynom 4. Grades
+    for (let tries = 0; tries < 80; tries++) {
+      const a = choice([0.1, 0.15, 0.2, -0.1, -0.15, -0.2]);
+      const b = choice([-0.3, -0.15, 0, 0.15, 0.3]);
+      const c = choice([-0.8, -0.4, 0, 0.4, 0.8]);
+      const d = choice([-1.5, -0.75, 0, 0.75, 1.5]);
+      const e = choice([-2, -1, 0, 1, 2]);
+      const fn = x => a * x * x * x * x + b * x * x * x + c * x * x + d * x + e;
+      if (visibleEnough(fn)) {
+        return { type, a, b, c, d, e, fn: fn, eq: eqPoly([[a, 4], [b, 3], [c, 2], [d, 1], [e, 0]]) };
+      }
+    }
+    return randomFn('poly4'); // Fallback: biquadratisch
+  }
+  // exp
+  const a = choice([0.5, 1, -0.5, -1]);
+  const k = choice([0.4, 0.5, 0.6]);
+  const c = choice([-2, -1, 0, 1, 2]);
+  return { type: 'exp', a, k, c, fn: x => a * Math.exp(k * x) + c, eq: eqExp(a, k, c) };
+}
+
+/* Genug des Graphen im Sichtfenster? (sonst wäre ein Teil fast unsichtbar) */
+function visibleEnough(fn) {
+  for (const s of STRIPS) {
+    const a = clampLo(s[0]), b = clampHi(s[1]);
+    let vis = 0;
+    const N = 50;
+    for (let i = 0; i <= N; i++) {
+      const y = fn(a + (b - a) * i / N);
+      if (isFinite(y) && Math.abs(y) <= YMAX) vis++;
+    }
+    if (vis / (N + 1) < 0.25) return false;
+  }
+  return true;
+}
+
+function generateTask(filter) {
+  const types = filter === 'poly' ? ['poly2', 'poly3', 'poly4', 'poly4g']
+    : filter === 'exp' ? ['exp']
+    : ['poly2', 'poly3', 'poly4', 'poly4g', 'exp'];
+  return randomFn(choice(types));
+}
+
+/* Extremstellen numerisch finden: Vorzeichenwechsel von f′ per Bisektion */
+function findExtrema(fn) {
+  const h = 1e-4;
+  const fp = x => (fn(x + h) - fn(x - h)) / (2 * h);
+  const res = [];
+  let prevX = XMIN, prev = fp(prevX);
+  for (let x = XMIN + 0.02; x <= XMAX + 1e-9; x += 0.02) {
+    const cur = fp(x);
+    if (isFinite(prev) && isFinite(cur) && prev !== 0 && Math.sign(cur) !== Math.sign(prev)) {
+      let lo = prevX, hi = x;
+      for (let i = 0; i < 40; i++) {
+        const mid = (lo + hi) / 2;
+        if (Math.sign(fp(mid)) === Math.sign(prev)) lo = mid; else hi = mid;
+      }
+      const r = (lo + hi) / 2;
+      if (res.every(p => Math.abs(p.x - r) > 0.05)) {
+        res.push({ x: r, y: fn(r), kind: prev > 0 ? 'H' : 'T' }); // +→−: Hochpunkt
+      }
+    }
+    prevX = x; prev = cur;
+  }
+  res.sort((p, q) => p.x - q.x);
+  return res.slice(0, 3);
+}
+
+/* Zwei falsche Teile: Ableitungen der Funktion auf zufälligen Streifen,
+   aber so gewählt, dass sie nicht wie das richtige Teil aussehen. */
+function similarOnStrip(g, f, strip) {
+  const a = Math.max(STRIPS[strip][0], XMIN), b = Math.min(STRIPS[strip][1], XMAX);
+  let maxD = 0;
+  for (let i = 0; i <= 40; i++) {
+    const x = a + (b - a) * i / 40;
+    const d = Math.abs(g(x) - f(x));
+    if (isFinite(d)) maxD = Math.max(maxD, d);
+  }
+  return maxD < 0.8;
+}
+function makeDistractors(task) {
+  const f = task.fn;
+  const cands = [
+    x => -f(x),            // Spiegelung an der x-Achse
+    x => f(-x),             // Spiegelung an der y-Achse
+    x => f(x) + 3,         // nach oben verschoben
+    x => f(x) - 3,         // nach unten verschoben
+    randomFn(task.type).fn // andere Funktion gleichen Typs
+  ];
+  const picked = [];
+  const used = new Set();
+  let guard = 0;
+  while (picked.length < 2 && guard++ < 60) {
+    const gi = randInt(0, cands.length - 1);
+    if (used.has(gi)) continue;
+    const g = cands[gi];
+    const strip = randInt(0, 3);
+    if (similarOnStrip(g, f, strip)) continue;
+    used.add(gi);
+    picked.push({ fn: g, strip });
+  }
+  return picked;
+}
+
+/* ================= Erklärung ================= */
+function explanationLines(t) {
+  const L = [];
+  const f = t.fn;
+  L.push('Funktion: ' + t.eq);
+  if (t.type === 'poly2') {
+    L.push(t.a > 0
+      ? 'Grad 2 mit Leitkoeffizient a > 0: Beide Äste streben nach +∞ (lim x→−∞ = +∞, lim x→+∞ = +∞). Deshalb gehören die äußeren Teile nach links oben und rechts oben.'
+      : 'Grad 2 mit Leitkoeffizient a < 0: Beide Äste streben nach −∞ (lim x→−∞ = −∞, lim x→+∞ = −∞). Deshalb gehören die äußeren Teile nach links unten und rechts unten.');
+    const s = -t.b / (2 * t.a), tv = f(s);
+    L.push('Scheitelpunkt bei (' + fmtNum(s) + ' | ' + fmtNum(tv) + '): Dort liegt der ' + (t.a > 0 ? 'Tiefpunkt' : 'Hochpunkt') + ' der Parabel.');
+    L.push('f(0) = ' + fmtNum(t.c) + ': Der Graph schneidet die y-Achse im Punkt (0 | ' + fmtNum(t.c) + '). Die beiden inneren Teile schließen dort an.');
+    if (t.b === 0) L.push('Wegen b = 0 ist die Parabel achsensymmetrisch zur y-Achse.');
+  } else if (t.type === 'poly3') {
+    L.push(t.a > 0
+      ? 'Ungerader Grad 3 mit a > 0: lim x→−∞ = −∞ und lim x→+∞ = +∞. Der linke äußere Teil geht also nach unten, der rechte nach oben.'
+      : 'Ungerader Grad 3 mit a < 0: lim x→−∞ = +∞ und lim x→+∞ = −∞. Der linke äußere Teil geht also nach oben, der rechte nach unten.');
+    const D = t.b * t.b - 3 * t.a * t.c;
+    if (D > 0) {
+      const w = Math.sqrt(D);
+      const r1 = (-t.b - w) / (3 * t.a), r2 = (-t.b + w) / (3 * t.a);
+      const lo = Math.min(r1, r2), hi = Math.max(r1, r2);
+      // für a > 0 ist die kleinere Extremstelle der Hochpunkt, für a < 0 der Tiefpunkt
+      const kindOf = r => (t.a > 0 ? (r === lo ? 'Hochpunkt' : 'Tiefpunkt') : (r === lo ? 'Tiefpunkt' : 'Hochpunkt'));
+      const inView = [lo, hi].filter(r => r > XMIN && r < XMAX);
+      if (inView.length === 2) {
+        L.push('Zwei Extremstellen: ' + kindOf(lo) + ' bei (' + fmtNum(lo) + ' | ' + fmtNum(t.fn(lo)) + ') und ' + kindOf(hi) + ' bei (' + fmtNum(hi) + ' | ' + fmtNum(t.fn(hi)) + ').');
+      } else if (inView.length === 1) {
+        const r = inView[0];
+        L.push('Eine Extremstelle im sichtbaren Bereich: ' + kindOf(r) + ' bei (' + fmtNum(r) + ' | ' + fmtNum(t.fn(r)) + ').');
+      }
+    }
+    L.push('f(0) = ' + fmtNum(t.d) + ': Schnittpunkt mit der y-Achse bei (0 | ' + fmtNum(t.d) + '). Dort treffen die beiden inneren Teile zusammen.');
+    if (t.b === 0 && t.c === 0) L.push('Der Graph ist punktsymmetrisch zum Punkt (0 | ' + fmtNum(t.d) + ').');
+  } else if (t.type === 'poly4') {
+    L.push(t.a > 0
+      ? 'Grad 4 (gerade) mit a > 0: lim x→−∞ = +∞ und lim x→+∞ = +∞ – beide äußeren Teile gehen nach oben.'
+      : 'Grad 4 (gerade) mit a < 0: lim x→−∞ = −∞ und lim x→+∞ = −∞ – beide äußeren Teile gehen nach unten.');
+    L.push('Nur gerade Potenzen (x⁴ und x²) kommen vor – der Graph ist achsensymmetrisch zur y-Achse.');
+    if (t.b / t.a < 0) {
+      const xs = Math.sqrt(-t.b / (2 * t.a));
+      const fx = t.fn(xs);
+      if (xs <= XMAX) {
+        if (t.b < 0) L.push('Drei Extremstellen (W-Form): Hochpunkt bei (0 | ' + fmtNum(t.c) + ') und zwei Tiefpunkte bei (±' + fmtNum(xs) + ' | ' + fmtNum(fx) + ').');
+        else L.push('Drei Extremstellen (M-Form): Tiefpunkt bei (0 | ' + fmtNum(t.c) + ') und zwei Hochpunkte bei (±' + fmtNum(xs) + ' | ' + fmtNum(fx) + ').');
+      }
+    } else {
+      const isMin = t.b !== 0 ? t.b > 0 : t.a > 0;
+      L.push('Genau eine Extremstelle: ' + (isMin ? 'Tiefpunkt' : 'Hochpunkt') + ' bei (0 | ' + fmtNum(t.c) + ').');
+    }
+    L.push('f(0) = ' + fmtNum(t.c) + ': Schnittpunkt mit der y-Achse bei (0 | ' + fmtNum(t.c) + ').');
+  } else if (t.type === 'poly4g') {
+    L.push(t.a > 0
+      ? 'Grad 4 (gerade) mit a > 0: lim x→−∞ = +∞ und lim x→+∞ = +∞ – beide äußeren Teile gehen nach oben.'
+      : 'Grad 4 (gerade) mit a < 0: lim x→−∞ = −∞ und lim x→+∞ = −∞ – beide äußeren Teile gehen nach unten.');
+    if (t.b === 0 && t.d === 0) L.push('Nur gerade Potenzen kommen vor – der Graph ist achsensymmetrisch zur y-Achse.');
+    else L.push('Wegen der ungeraden Anteile (x³ und/oder x) ist der Graph nicht symmetrisch zur y-Achse.');
+    const ex = findExtrema(t.fn);
+    if (ex.length) {
+      for (const p of ex) {
+        L.push((p.kind === 'H' ? 'Hochpunkt' : 'Tiefpunkt') + ' bei (' + fmtNum(p.x) + ' | ' + fmtNum(p.y) + ').');
+      }
+    } else {
+      L.push('Im sichtbaren Bereich hat der Graph keine Extremstelle (er ist dort monoton).');
+    }
+    L.push('f(0) = ' + fmtNum(t.e) + ': Schnittpunkt mit der y-Achse bei (0 | ' + fmtNum(t.e) + ').');
+  } else {
+    L.push('Die e-Funktion hat die waagerechte Asymptote y = ' + fmtNum(t.c) + '.');
+    if (t.k > 0) {
+      L.push('Für x → −∞ nähert sich der Graph der Asymptote y = ' + fmtNum(t.c) + ' an (linker äußerer Teil). Für x → +∞ strebt er gegen ' + (t.a > 0 ? '+∞' : '−∞') + ', weil das Wachstum der e-Funktion überwiegt (a = ' + fmtNum(t.a) + ').');
+    } else {
+      L.push('Für x → +∞ nähert sich der Graph der Asymptote y = ' + fmtNum(t.c) + ' an (rechter äußerer Teil). Für x → −∞ strebt er gegen ' + (t.a > 0 ? '−∞' : '+∞') + ' (a = ' + fmtNum(t.a) + ', k = ' + fmtNum(t.k) + ').');
+    }
+    L.push('f(0) = a + c = ' + fmtNum(t.a + t.c) + ': Schnittpunkt mit der y-Achse bei (0 | ' + fmtNum(t.a + t.c) + ').');
+    L.push('Monotonie: f ist streng monoton ' + (t.a * t.k > 0 ? 'steigend' : 'fallend') + ', denn a·k = ' + fmtNum(t.a * t.k) + (t.a * t.k > 0 ? ' > 0.' : ' < 0.'));
+  }
+  L.push('Die 2 übrigen Teile im Kasten gehören zu einer anderen Funktion – sie passen in keinen der 4 Streifen.');
+  return L;
+}
+
+/* ================= Tipps (gestuft) ================= */
+function taskTips(t) {
+  const tips = [];
+  // Stufe 1: allgemeiner Anstoß
+  tips.push('Schau zuerst auf die höchste Potenz (den Grad) und das Vorzeichen ihres Koeffizienten a – daraus folgt das Verhalten im Unendlichen, also wohin die beiden äußeren Teile gehören.');
+  // Stufe 2: Eigenschaft der aktuellen Aufgabe benennen (ohne die Lösung zu verraten)
+  if (t.type === 'exp') {
+    tips.push('Diese Funktion ist eine e-Funktion mit der waagerechten Asymptote y = ' + fmtNum(t.c) + '. Auf einer Seite läuft der Graph in die Waagerechte, auf der anderen steigt oder fällt er steil. Das Vorzeichen von a = ' + fmtNum(t.a) + ' sagt dir, ob es nach oben oder unten geht.');
+  } else {
+    const deg = t.type === 'poly2' ? 2 : t.type === 'poly3' ? 3 : 4;
+    tips.push('Diese Funktion hat Grad ' + deg + ' (' + (deg % 2 === 0 ? 'gerade' : 'ungerade') + ') mit ' + (t.a > 0 ? 'positivem' : 'negativem') + ' Leitkoeffizienten. Überleg (mit der Merkhilfe unten): Was bedeutet das für die beiden äußeren Teile?');
+  }
+  // Stufe 3: konkrete Auflösung
+  const L = [];
+  if (t.type === 'poly2' || t.type === 'poly4' || t.type === 'poly4g') {
+    L.push(t.a > 0
+      ? 'Die beiden äußeren Teile gehören nach oben (beide Äste streben nach +∞).'
+      : 'Die beiden äußeren Teile gehören nach unten (beide Äste streben nach −∞).');
+  } else if (t.type === 'poly3') {
+    L.push(t.a > 0
+      ? 'Der linke äußere Teil gehört nach unten, der rechte nach oben.'
+      : 'Der linke äußere Teil gehört nach oben, der rechte nach unten.');
+  } else {
+    if (t.k > 0) L.push('Der linke äußere Teil läuft auf Höhe der Asymptote y = ' + fmtNum(t.c) + ' in die Waagerechte' + (t.a > 0 ? ', der rechte steigt steil an.' : ', der rechte fällt steil ab.'));
+    else L.push('Der rechte äußere Teil läuft auf Höhe der Asymptote y = ' + fmtNum(t.c) + ' in die Waagerechte' + (t.a > 0 ? ', der linke steigt nach links steil an.' : ', der linke fällt nach links steil ab.'));
+  }
+  L.push('Setze x = 0 ein: f(0) = ' + fmtNum(t.fn(0)) + ' – die beiden inneren Teile müssen sich an der y-Achse genau in diesem Punkt treffen.');
+  if (t.type === 'poly2' || t.type === 'poly4') {
+    L.push(t.b === 0
+      ? 'Nur gerade Potenzen: Der Graph ist achsensymmetrisch zur y-Achse – die beiden inneren Teile sind Spiegelbilder voneinander.'
+      : 'Achtung: Wegen des gemischten Terms ist der Graph nicht symmetrisch – die inneren Teile sehen verschieden aus.');
+  } else if (t.type === 'poly4g') {
+    L.push(t.b === 0 && t.d === 0
+      ? 'Nur gerade Potenzen: Der Graph ist achsensymmetrisch zur y-Achse – die inneren Teile sind Spiegelbilder.'
+      : 'Ungerade Anteile sind vorhanden: Der Graph ist nicht symmetrisch zur y-Achse.');
+  } else if (t.type === 'poly3') {
+    if (t.b === 0 && t.c === 0) L.push('Nur ungerade Potenzen: Der Graph ist punktsymmetrisch zum Punkt (0 | ' + fmtNum(t.fn(0)) + ').');
+  } else {
+    L.push('e-Funktionen sind streng monoton (' + (t.a * t.k > 0 ? 'steigend' : 'fallend') + ') – sie haben keinen Hoch- oder Tiefpunkt.');
+  }
+  tips.push(L.join(' '));
+  return tips;
+}
+
+/* ================= Zustand ================= */
+const svg = document.getElementById('board');
+const equationEl = document.getElementById('equation');
+const messageEl = document.getElementById('message');
+const typeSelect = document.getElementById('typeSelect');
+const explanationEl = document.getElementById('explanation');
+const explanationBody = document.getElementById('explanationBody');
+const tipsEl = document.getElementById('tips');
+const tipList = document.getElementById('tipList');
+
+let task = null;
+let pieces = [];
+let zones = [null, null, null, null];
+let solved = false;
+let tipsShown = 0;
+let drag = null;
+let offX = 0, offY = 0;
+
+/* ================= Helfer ================= */
+function el(tag, attrs, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function toSvg(e) {
+  const r = svg.getBoundingClientRect();
+  return {
+    x: (e.clientX - r.left) / r.width * VW,
+    y: (e.clientY - r.top) / r.height * VH
+  };
+}
+function setMessage(text, cls) {
+  messageEl.textContent = text;
+  messageEl.className = cls || '';
+}
+function clampLo(v) { return Math.max(v, XMIN); }
+function clampHi(v) { return Math.min(v, XMAX); }
+
+/* Pfad auf [a,b]; an Polstellen bricht er ab, am Fensterrand wird abgeschnitten */
+function buildPath(fn, a, b) {
+  const N = 200;
+  let d = '', pen = false;
+  for (let i = 0; i <= N; i++) {
+    const x = a + (b - a) * i / N;
+    const y = fn(x);
+    if (!isFinite(y) || Math.abs(y) > 1e6) { pen = false; continue; }
+    const clamped = Math.abs(y) > YMAX;
+    const yc = clamped ? (y > 0 ? YMAX - 0.02 : YMIN + 0.02) : y;
+    d += (pen ? 'L' : 'M') + X2S(x).toFixed(1) + ',' + Y2S(yc).toFixed(1);
+    pen = !clamped;
+  }
+  return d;
+}
+
+/* ================= Transforms ================= */
+function trayGeom(slot) {
+  const n = pieces.length;
+  const slotW = (TRAY.w - 20) / n;
+  return { cx: TRAY.x + 10 + slot * slotW + slotW / 2, cy: TRAY.y + TRAY.h / 2 + 8 };
+}
+function trayTransform(piece, slot) {
+  const g = trayGeom(slot);
+  return 'translate(' + g.cx + 'px,' + g.cy + 'px) scale(' + TRAY_SCALE + ') translate(' + (-piece.bx) + 'px,' + (-piece.by) + 'px)';
+}
+function dragTransform(piece, px, py) {
+  return 'translate(' + px + 'px,' + py + 'px) scale(1) translate(' + (-piece.bx) + 'px,' + (-piece.by) + 'px)';
+}
+const PLACE_TRANSFORM = 'translate(0px,0px) scale(1)';
+
+function setTransform(piece, t, px, py) {
+  piece.g.style.transform = t;
+  piece.px = px; piece.py = py;
+}
+function toTray(piece) {
+  if (piece.zone >= 0) { zones[piece.zone] = null; piece.zone = -1; }
+  piece.g.classList.remove('placed', 'wrong');
+  const g = trayGeom(piece.slot);
+  setTransform(piece, trayTransform(piece, piece.slot), g.cx, g.cy);
+}
+
+/* ================= Aufbau ================= */
+function renderTask() {
+  svg.innerHTML = '';
+  pieces = [];
+  zones = [null, null, null, null];
+  solved = false;
+  drag = null;
+  equationEl.textContent = task.eq;
+  setMessage('', '');
+  explanationEl.classList.add('hidden');
+  tipsShown = 0;
+  tipList.innerHTML = '';
+  tipsEl.classList.add('hidden');
+
+  const defs = el('defs', {}, svg);
+  const marker = el('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#455a64' }, marker);
+
+  el('rect', { x: PLOT.x, y: PLOT.y, width: PLOT.w, height: PLOT.h, fill: '#ffffff', stroke: '#b9c4d0' }, svg);
+
+  for (let x = Math.ceil(XMIN); x <= XMAX; x++) {
+    if (x === 0) continue;
+    el('line', { x1: X2S(x), y1: PLOT.y, x2: X2S(x), y2: PLOT.y + PLOT.h, class: 'grid' }, svg);
+  }
+  for (let y = Math.ceil(YMIN); y <= YMAX; y++) {
+    if (y === 0) continue;
+    el('line', { x1: PLOT.x, y1: Y2S(y), x2: PLOT.x + PLOT.w, y2: Y2S(y), class: 'grid' }, svg);
+  }
+
+  // waagerechte Asymptote der e-Funktion (Eigenschaft, nicht die Lösung)
+  if (task.type === 'exp') {
+    el('line', { x1: PLOT.x, y1: Y2S(task.c), x2: PLOT.x + PLOT.w, y2: Y2S(task.c), class: 'asym' }, svg);
+  }
+
+  el('line', { x1: PLOT.x, y1: OY, x2: PLOT.x + PLOT.w, y2: OY, class: 'axis', 'marker-end': 'url(#arrow)' }, svg);
+  el('line', { x1: OX, y1: PLOT.y + PLOT.h, x2: OX, y2: PLOT.y, class: 'axis', 'marker-end': 'url(#arrow)' }, svg);
+
+  for (let x = Math.ceil(XMIN); x <= XMAX; x++) {
+    if (x === 0) continue;
+    const t = el('text', { x: X2S(x), y: OY + 16, 'text-anchor': 'middle', class: 'tick' }, svg);
+    t.textContent = x;
+  }
+  for (let y = Math.ceil(YMIN); y <= YMAX; y++) {
+    if (y === 0) continue;
+    const t = el('text', { x: OX - 8, y: Y2S(y) + 4, 'text-anchor': 'end', class: 'tick' }, svg);
+    t.textContent = y;
+  }
+  const zero = el('text', { x: OX - 8, y: OY + 16, 'text-anchor': 'end', class: 'tick' }, svg);
+  zero.textContent = '0';
+  const xl = el('text', { x: PLOT.x + PLOT.w - 4, y: OY - 8, 'text-anchor': 'end', class: 'tick', 'font-size': '14', 'font-weight': 'bold' }, svg);
+  xl.textContent = 'x';
+  const yl = el('text', { x: OX + 8, y: PLOT.y + 14, class: 'tick', 'font-size': '14', 'font-weight': 'bold' }, svg);
+  yl.textContent = 'y';
+
+  // Ziel-Zonen
+  const zoneLayer = el('g', {}, svg);
+  STRIPS.forEach((s, i) => {
+    const x0 = X2S(clampLo(s[0])), x1 = X2S(clampHi(s[1]));
+    el('rect', { x: x0, y: PLOT.y, width: x1 - x0, height: PLOT.h, class: 'zone', 'data-i': i }, zoneLayer);
+    const t = el('text', { x: (x0 + x1) / 2, y: PLOT.y + 18, class: 'zone-label' }, zoneLayer);
+    t.textContent = STRIP_LABELS[i];
+  });
+
+  // Kasten oben
+  el('rect', { x: TRAY.x, y: TRAY.y, width: TRAY.w, height: TRAY.h, rx: 10, class: 'tray-box' }, svg);
+  const tl = el('text', { x: TRAY.x + 12, y: TRAY.y + 16, class: 'tray-label' }, svg);
+  tl.textContent = 'Graphenteile (6 Teile – 2 passen nicht!) – hierher ziehen:';
+
+  // Richtige Teile (4) + falsche Teile (2)
+  const all = [];
+  STRIPS.forEach((s, i) => all.push({ strip: i, wrong: false, fn: task.fn }));
+  for (const d of makeDistractors(task)) all.push({ strip: d.strip, wrong: true, fn: d.fn });
+
+  all.forEach((def, idx) => {
+    const a = clampLo(STRIPS[def.strip][0]), b = clampHi(STRIPS[def.strip][1]);
+    const d = buildPath(def.fn, a, b);
+    const g = el('g', { class: 'piece', 'data-idx': idx }, svg);
+    el('path', { d: d, fill: 'none', stroke: PIECE_COLOR, 'stroke-width': 6.5, 'stroke-linecap': 'round' }, g);
+    const bb = g.getBBox();
+    pieces.push({
+      g: g, strip: def.strip, wrong: def.wrong, fn: def.fn,
+      slot: idx, zone: -1,
+      bx: bb.x + bb.width / 2, by: bb.y + bb.height / 2,
+      px: 0, py: 0
+    });
+  });
+
+  layout(true);
+}
+
+function layout(shuffle) {
+  const n = pieces.length;
+  let order = pieces.map((_, i) => i);
+  if (shuffle) {
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+  }
+  pieces.forEach((piece, k) => {
+    piece.slot = order[k];
+    if (piece.zone >= 0) { zones[piece.zone] = null; piece.zone = -1; }
+    piece.g.classList.remove('placed', 'wrong', 'locked');
+    const g = trayGeom(piece.slot);
+    setTransform(piece, trayTransform(piece, piece.slot), g.cx, g.cy);
+  });
+  zones = [null, null, null, null];
+  solved = false;
+  explanationEl.classList.add('hidden');
+}
+
+/* ================= Drag & Drop ================= */
+function stripAt(px, py) {
+  if (px < PLOT.x || px > PLOT.x + PLOT.w || py < PLOT.y || py > PLOT.y + PLOT.h) return -1;
+  const mx = S2X(px);
+  for (let i = 0; i < STRIPS.length; i++) {
+    if (mx >= STRIPS[i][0] && mx <= STRIPS[i][1]) return i;
+  }
+  return -1;
+}
+
+/* Zone anhand der Teil-Mitte bestimmen, mit Toleranz DROP_TOL in x und y:
+   Abstand der Mitte zum sichtbaren Zonen-Rechteck (auf den Plot begrenzt).
+   Bei Gleichstand gewinnt der nähere Streifen. */
+function zoneForPiece(piece, tol) {
+  const mx = S2X(piece.px);
+  const my = (OY - piece.py) / SY;
+  let best = -1, bestDist = Infinity;
+  for (let i = 0; i < STRIPS.length; i++) {
+    const lo = clampLo(STRIPS[i][0]), hi = clampHi(STRIPS[i][1]);
+    const dx = mx < lo ? lo - mx : mx > hi ? mx - hi : 0;
+    const dy = my < YMIN ? YMIN - my : my > YMAX ? my - YMAX : 0;
+    const dist = Math.max(dx, dy);
+    if (dist <= tol && dist < bestDist) { best = i; bestDist = dist; }
+  }
+  return best;
+}
+function clearHover() {
+  svg.querySelectorAll('.zone.hover').forEach(z => z.classList.remove('hover'));
+}
+function refreshZoneMarks() {
+  svg.querySelectorAll('.zone').forEach(z => {
+    z.classList.toggle('occupied', !!zones[+z.dataset.i]);
+  });
+}
+
+svg.addEventListener('pointerdown', e => {
+  if (solved) return;
+  const g = e.target.closest ? e.target.closest('.piece') : null;
+  if (!g || drag) return;
+  const piece = pieces[+g.dataset.idx];
+  e.preventDefault();
+  drag = piece;
+  if (piece.zone >= 0) { zones[piece.zone] = null; piece.zone = -1; }
+  piece.g.classList.remove('placed', 'wrong');
+  refreshZoneMarks();
+  try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignorieren */ }
+  const p = toSvg(e);
+  offX = p.x - piece.px;
+  offY = p.y - piece.py;
+  g.classList.add('dragging');
+  svg.appendChild(g); // nach vorne holen
+});
+
+svg.addEventListener('pointermove', e => {
+  const p = toSvg(e);
+  const hovered = drag ? zoneForPiece(drag, DROP_TOL) : -1;
+  svg.querySelectorAll('.zone').forEach(z => {
+    z.classList.toggle('hover', +z.dataset.i === hovered);
+  });
+  if (!drag) return;
+  const nx = p.x - offX, ny = p.y - offY;
+  setTransform(drag, dragTransform(drag, nx, ny), nx, ny);
+});
+
+function endDrag(e, cancelled) {
+  if (!drag) return;
+  const piece = drag;
+  drag = null;
+  piece.g.classList.remove('dragging');
+  clearHover();
+  const p = toSvg(e);
+  const target = cancelled ? -1 : zoneForPiece(piece, DROP_TOL);
+  if (target >= 0 && !zones[target]) {
+    // Zone frei -> Teil platzieren
+    zones[target] = piece;
+    piece.zone = target;
+    piece.g.classList.add('placed');
+    setTransform(piece, PLACE_TRANSFORM, piece.bx, piece.by);
+    refreshZoneMarks();
+    maybeSolve();
+  } else {
+    // keine freie Zone -> zurück in den Kasten
+    toTray(piece);
+    refreshZoneMarks();
+  }
+}
+
+svg.addEventListener('pointerup', e => endDrag(e, false));
+svg.addEventListener('pointercancel', e => endDrag(e, true));
+
+/* ================= Lösen / Prüfen ================= */
+function maybeSolve() {
+  if (solved) return;
+  if (zones.every((p, i) => p && p.strip === i && !p.wrong)) {
+    solved = true;
+    pieces.forEach(p => p.g.classList.add('locked'));
+    setMessage('Super! Alle 4 Teile sitzen richtig – der Graph von ' + task.eq + ' entsteht. Die 2 falschen Teile bleiben im Kasten.', 'ok');
+    showExplanation();
+  }
+}
+
+function showExplanation() {
+  explanationBody.innerHTML = '';
+  for (const line of explanationLines(task)) {
+    const li = document.createElement('li');
+    li.textContent = line;
+    explanationBody.appendChild(li);
+  }
+  explanationEl.classList.remove('hidden');
+  if (typeof explanationEl.scrollIntoView === 'function') {
+    explanationEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+function check() {
+  if (solved) { showExplanation(); return; }
+  let wrong = 0, empty = 0;
+  zones.forEach((p, i) => {
+    if (!p) empty++;
+    else if (p.strip !== i || p.wrong) { wrong++; p.g.classList.add('wrong'); }
+  });
+  if (wrong === 0 && empty === 0) { maybeSolve(); return; }
+  const parts = [];
+  if (wrong > 0) parts.push(wrong + (wrong === 1 ? ' Teil sitzt an der falschen Stelle' : ' Teile sitzen an der falschen Stelle') + ' (rot markiert)');
+  if (empty > 0) parts.push(empty + (empty === 1 ? ' Streifen ist noch leer' : ' Streifen sind noch leer'));
+  let text = 'Noch nicht richtig: ' + parts.join(' und ') + '.';
+  if (wrong > 0) text += ' Ziehe die rot markierten Teile wieder zurück oder an eine andere Stelle.';
+  setMessage(text, 'warn');
+}
+
+/* ================= Buttons ================= */
+function startTask() {
+  task = generateTask(typeSelect.value);
+  renderTask();
+}
+document.getElementById('newBtn').addEventListener('click', startTask);
+document.getElementById('nextBtn').addEventListener('click', startTask);
+document.getElementById('checkBtn').addEventListener('click', check);
+document.getElementById('tipBtn').addEventListener('click', () => {
+  const tips = taskTips(task);
+  if (tipsShown < tips.length) {
+    const li = document.createElement('li');
+    li.textContent = tips[tipsShown];
+    tipList.appendChild(li);
+    tipsShown++;
+    tipsEl.classList.remove('hidden');
+    setMessage('', '');
+  } else {
+    setMessage('Alle Tipps zu dieser Aufgabe sind sichtbar – die allgemeinen Regeln stehen in der Merkhilfe unten.', 'warn');
+  }
+});
+document.getElementById('shuffleBtn').addEventListener('click', () => { layout(true); setMessage('', ''); });
+document.getElementById('resetBtn').addEventListener('click', () => { layout(false); setMessage('', ''); });
+typeSelect.addEventListener('change', startTask);
+
+/* ================= Start ================= */
+startTask();
+
+/* Debug-/Test-Zugang */
+window.MathePuzzle = {
+  get task() { return task; },
+  get pieces() { return pieces; },
+  get zones() { return zones; },
+  get solved() { return solved; },
+  generateTask: generateTask,
+  randomFn: randomFn,
+  findExtrema: findExtrema,
+  explanationLines: explanationLines,
+  taskTips: taskTips,
+  stripAt: stripAt,
+  zoneForPiece: zoneForPiece,
+  DROP_TOL: DROP_TOL,
+  get drag() { return drag; }
+};
+
+</script>
+</body>
+</html>
