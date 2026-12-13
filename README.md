@@ -15,7 +15,7 @@ Diese Sammlung enthält eigenständige browserbasierte Lernanwendungen für den 
 | Wasserhahn-Modell | Den Zusammenhang zwischen Änderungsrate und Bestand veranschaulichen | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Wasserzuleitung.html) |
 | Biquadratische Gleichungen | Substitution t = x² mit synchronisierten Graphen, Spur-Animation und Rechenweg | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Biquadratische_Gleichungen_Substitution.html) |
 | Vom Körper zur Welle | Abrollbild: Höhe eines gleichmäßig wandernden Punkts über den zurückgelegten Weg (Kreis, Quadrat, Raute, Ellipsen, Superellipse, Stern) | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Koerper_zur_Welle.html) |
-| Graphen-Puzzle | Zufällige Funktionsgraphen (Polynome bis Grad 4, auch biquadratisch, und e-Funktionen) aus vorgegebenen Teilen zusammensetzen: Verhalten im Unendlichen, Bereich der y-Achse, Symmetrie – mit gestuften Tipps, Prüfen und Erklärung | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Graphen_Puzzle.html) |
+| Graphen-Puzzle | Zufällige Funktionsgraphen (Polynome bis Grad 4, auch biquadratisch) aus vorgegebenen Teilen zusammensetzen: Verhalten im Unendlichen, Bereich der y-Achse, Symmetrie – mit gestuften Tipps, Prüfen und Erklärung | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Graphen_Puzzle.html) |
 
 ## Didaktische Idee
 

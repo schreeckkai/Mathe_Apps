@@ -155,12 +155,6 @@ svg {
     Du kannst die Teile überall in ihrer Fläche anfassen und ziehen.
   </p>
   <div class="controls">
-    <label for="typeSelect">Aufgabentyp:</label>
-    <select id="typeSelect">
-      <option value="mix">Zufällig gemischt</option>
-      <option value="poly">Nur Polynome</option>
-      <option value="exp">Nur e-Funktionen</option>
-    </select>
     <button id="newBtn" type="button">Neue Aufgabe</button>
     <button id="checkBtn" type="button">Prüfen</button>
     <button id="tipBtn" type="button">Tipps</button>
@@ -313,7 +307,7 @@ function rawFn(type) {
     const e = choice([-2, -1, 0, 1, 2]);
     return { type, a, b, c, d, e, fn: x => a * x * x * x * x + b * x * x * x + c * x * x + d * x + e, eq: eqPoly([[a, 4], [b, 3], [c, 2], [d, 1], [e, 0]]) };
   }
-  // exp
+  // exp – vorübergehend deaktiviert (e-Funktionen brauchen eigene Tipps)
   const a = choice([0.5, 1, -0.5, -1]);
   const k = choice([0.4, 0.5, 0.6]);
   const c = choice([-2, -1, 0, 1, 2]);
@@ -354,11 +348,9 @@ function randomFn(type) {
   return Object.assign(fb, { view: computeView(fb) });
 }
 
-function generateTask(filter) {
-  const types = filter === 'poly' ? ['poly2', 'poly3', 'poly4', 'poly4g']
-    : filter === 'exp' ? ['exp']
-    : ['poly2', 'poly3', 'poly4', 'poly4g', 'exp'];
-  return randomFn(choice(types));
+/* Nur Polynome – e-Funktionen sind vorübergehend deaktiviert (brauchen eigene Tipps) */
+function generateTask() {
+  return randomFn(choice(['poly2', 'poly3', 'poly4', 'poly4g']));
 }
 
 /* Extremstellen numerisch finden: Vorzeichenwechsel von f′ per Bisektion */
@@ -622,7 +614,6 @@ function taskTips(t) {
 const svg = document.getElementById('board');
 const equationEl = document.getElementById('equation');
 const messageEl = document.getElementById('message');
-const typeSelect = document.getElementById('typeSelect');
 const explanationEl = document.getElementById('explanation');
 const explanationBody = document.getElementById('explanationBody');
 const tipsEl = document.getElementById('tips');
@@ -976,7 +967,7 @@ function check() {
 
 /* ================= Buttons ================= */
 function startTask() {
-  task = generateTask(typeSelect.value);
+  task = generateTask();
   renderTask();
 }
 document.getElementById('newBtn').addEventListener('click', startTask);
@@ -997,7 +988,6 @@ document.getElementById('tipBtn').addEventListener('click', () => {
 });
 document.getElementById('shuffleBtn').addEventListener('click', () => { layout(true); setMessage('', ''); });
 document.getElementById('resetBtn').addEventListener('click', () => { layout(false); setMessage('', ''); });
-typeSelect.addEventListener('change', startTask);
 
 /* ================= Start ================= */
 startTask();
