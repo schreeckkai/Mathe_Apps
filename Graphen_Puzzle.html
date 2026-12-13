@@ -350,9 +350,26 @@ function randomFn(type) {
   return Object.assign(fb, { view: computeView(fb) });
 }
 
-/* Nur Polynome – e-Funktionen sind vorübergehend deaktiviert (brauchen eigene Tipps) */
+/* Nur Polynome – e-Funktionen sind vorübergehend deaktiviert (brauchen eigene Tipps).
+   Alle 4 Verhalten im Unendlichen sollen abgedeckt sein: die letzten 3 Muster
+   werden gemerkt und nicht wiederholt – so sind je 4 Aufgaben alle 4 dabei. */
+const recentPatterns = [];
+function infinityPattern(t) {
+  const deg = t.type === 'poly2' ? 2 : t.type === 'poly3' ? 3 : 4;
+  const even = deg % 2 === 0;
+  return (even ? 'gerade' : 'ungerade') + (t.a > 0 ? '+oben' : '−unten');
+}
 function generateTask() {
-  return randomFn(choice(['poly2', 'poly3', 'poly4', 'poly4g']));
+  for (let tries = 0; tries < 40; tries++) {
+    const t = randomFn(choice(['poly2', 'poly3', 'poly4', 'poly4g']));
+    const pat = infinityPattern(t);
+    if (!recentPatterns.includes(pat) || tries >= 30) {
+      recentPatterns.push(pat);
+      if (recentPatterns.length > 3) recentPatterns.shift();
+      return t;
+    }
+  }
+  return randomFn('poly2');
 }
 
 /* Extremstellen numerisch finden: Vorzeichenwechsel von f′ per Bisektion */
@@ -844,42 +861,14 @@ function stripAt(px, py) {
   return -1;
 }
 
-/* Zone anhand des Teils bestimmen:
-   - vertikal (y): Stück-Mitte muss innerhalb der Toleranz (0,5 Einheiten bzw. 24 px)
-     am Plot liegen, sonst gilt der Wurf als "zurück in den Kasten".
-   - horizontal (x): Mitte innerhalb der Toleranz ODER ≥ 25 % des Stück-Rechtecks
-     überlappen die Zone. Bevorzugt: Mitte in der Zone, dann größte Überlappung. */
-function zoneForPiece(piece, tol) {
-  const wx0 = piece.px + (piece.bbX - piece.bx);   // Welt-Rechteck des Stücks
-  const wy0 = piece.py + (piece.bbY - piece.by);
-  const mx0 = S2X(wx0), mx1 = S2X(wx0 + piece.bbW);
-  const my0 = (OY - (wy0 + piece.bbH)) / SY, my1 = (OY - wy0) / SY;
-  const pcx = (mx0 + mx1) / 2, pcy = (my0 + my1) / 2;
-  const tolY = Math.max(tol, 24 / SY);
-  if (pcy < YMIN - tolY || pcy > YMAX + tolY) return -1;
-  let best = -1, bestScore = -Infinity;
-  for (let i = 0; i < STRIPS.length; i++) {
-    const lo = clampLo(STRIPS[i][0]), hi = clampHi(STRIPS[i][1]);
-    const ow = Math.max(0, Math.min(mx1, hi) - Math.max(mx0, lo));
-    const oh = Math.max(0, Math.min(my1, YMAX) - Math.max(my0, YMIN));
-    const area = Math.max(1e-9, (mx1 - mx0) * (my1 - my0));
-    const frac = (ow * oh) / area;
-    const dx = pcx < lo ? lo - pcx : pcx > hi ? pcx - hi : 0;
-    if (dx > tol && frac < 0.25) continue;
-    const score = (dx === 0 ? 1000 : 0) + frac * 100 - dx;
-    if (score > bestScore) { best = i; bestScore = score; }
-  }
-  return best;
-}
-/* Wurf-Ziel anhand der Stück-Mitte: Sobald die Mitte innerhalb des Plots
-   (mit DROP_MARGIN px Rand) liegt, bleibt das Teil in der passenden Zone
-   hängen – egal wo genau der Finger losgelassen hat. */
+/* Wurf-Ziel anhand der Loslass-Stelle (Finger): Sobald der Finger innerhalb
+   des Plots (mit DROP_MARGIN px Rand) losgelassen wird, bleibt das Teil in der
+   passenden Zone hängen – egal, wo innerhalb des Teils man gegriffen hat. */
 const DROP_MARGIN = 60; // px
-function zoneForDrop(piece) {
-  const cx = piece.px, cy = piece.py;
-  if (cx < PLOT.x - DROP_MARGIN || cx > PLOT.x + PLOT.w + DROP_MARGIN ||
-      cy < PLOT.y - DROP_MARGIN || cy > PLOT.y + PLOT.h + DROP_MARGIN) return -1;
-  const mx = Math.max(XMIN, Math.min(XMAX, S2X(cx)));
+function zoneAtPoint(px, py) {
+  if (px < PLOT.x - DROP_MARGIN || px > PLOT.x + PLOT.w + DROP_MARGIN ||
+      py < PLOT.y - DROP_MARGIN || py > PLOT.y + PLOT.h + DROP_MARGIN) return -1;
+  const mx = Math.max(XMIN, Math.min(XMAX, S2X(px)));
   for (let i = 0; i < STRIPS.length; i++) {
     if (mx >= STRIPS[i][0] && mx <= STRIPS[i][1]) return i;
   }
@@ -915,7 +904,7 @@ svg.addEventListener('pointerdown', e => {
 
 svg.addEventListener('pointermove', e => {
   const p = toSvg(e);
-  const hovered = drag ? zoneForDrop(drag) : -1;
+  const hovered = drag ? zoneAtPoint(p.x, p.y) : -1;
   svg.querySelectorAll('.zone').forEach(z => {
     z.classList.toggle('hover', +z.dataset.i === hovered);
   });
@@ -930,7 +919,8 @@ function endDrag(e, cancelled) {
   drag = null;
   piece.g.classList.remove('dragging');
   clearHover();
-  const target = cancelled ? -1 : zoneForDrop(piece);
+  const p = toSvg(e);
+  const target = cancelled ? -1 : zoneAtPoint(p.x, p.y);
   if (target >= 0) {
     const old = zones[target];
     if (old && old !== piece) toTray(old); // belegter Platz: Tausch, altes Teil zurück in den Kasten
@@ -1037,8 +1027,8 @@ window.MathePuzzle = {
   loadTask: t => { task = t; renderTask(); },
   get view() { return { YMIN: YMIN, YMAX: YMAX, SY: SY, OY: OY }; },
   stripAt: stripAt,
-  zoneForPiece: zoneForPiece,
-  zoneForDrop: zoneForDrop,
+  zoneAtPoint: zoneAtPoint,
+  infinityPattern: infinityPattern,
   DROP_MARGIN: DROP_MARGIN,
   DROP_TOL: DROP_TOL,
   get drag() { return drag; }
