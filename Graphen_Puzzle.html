@@ -138,6 +138,7 @@ svg {
 .grid { stroke: #e3e8f0; stroke-width: 1; }
 .axis { stroke: #455a64; stroke-width: 2; }
 .tick { font-size: 11px; fill: #78909c; }
+.tick-y0 { fill: #0b5cad; font-weight: 700; font-size: 12px; }
 
 </style>
 </head>
@@ -347,7 +348,9 @@ function randomFn(type) {
     // Fenster darf nicht zu hoch werden, sonst wird der Graph unleserlich flach
     if (view.yMax <= 30 && view.yMin >= -30) return Object.assign(t, { view: view });
   }
-  return Object.assign(rawFn(type), { view: { yMin: -30, yMax: 30 } });
+  // Fallback: Parabel – ihr Fenster (max. [−25|25]) passt immer
+  const fb = rawFn('poly2');
+  return Object.assign(fb, { view: computeView(fb) });
 }
 
 function generateTask(filter) {
@@ -697,6 +700,8 @@ function renderTask() {
   // waagerechte Asymptote der e-Funktion (Eigenschaft, nicht die Lösung)
   if (task.type === 'exp') {
     el('line', { x1: PLOT.x, y1: Y2S(task.c), x2: PLOT.x + PLOT.w, y2: Y2S(task.c), class: 'asym' }, svg);
+    const al = el('text', { x: PLOT.x + PLOT.w - 8, y: Y2S(task.c) - 6, 'text-anchor': 'end', class: 'tick tick-y0', 'pointer-events': 'none' }, svg);
+    al.textContent = 'y = ' + fmtNum(task.c);
   }
 
   el('line', { x1: PLOT.x, y1: OY, x2: PLOT.x + PLOT.w, y2: OY, class: 'axis', 'marker-end': 'url(#arrow)' }, svg);
@@ -707,13 +712,20 @@ function renderTask() {
     const t = el('text', { x: X2S(x), y: OY + 16, 'text-anchor': 'middle', class: 'tick' }, svg);
     t.textContent = x;
   }
+  // y-Achsenabschnitt f(0) immer an der y-Achse markieren (auch abseits des Rasterschritts)
+  const y0 = task.fn(0);
   for (let y = Math.ceil(YMIN); y <= Math.floor(YMAX); y++) {
-    if (y === 0 || y % yStep !== 0) continue;
+    if (y === 0 || y % yStep !== 0 || y === y0) continue;
     const t = el('text', { x: OX - 8, y: Y2S(y) + 4, 'text-anchor': 'end', class: 'tick' }, svg);
     t.textContent = y;
   }
   const zero = el('text', { x: OX - 8, y: OY + 16, 'text-anchor': 'end', class: 'tick' }, svg);
   zero.textContent = '0';
+  if (isFinite(y0) && y0 !== 0) {
+    el('circle', { cx: OX, cy: Y2S(y0), r: 4.5, fill: '#0b5cad', 'pointer-events': 'none' }, svg);
+    const t0 = el('text', { x: OX - 10, y: Y2S(y0) + 4, 'text-anchor': 'end', class: 'tick tick-y0', 'pointer-events': 'none' }, svg);
+    t0.textContent = fmtNum(Math.round(y0 * 1000) / 1000);
+  }
   const xl = el('text', { x: PLOT.x + PLOT.w - 4, y: OY - 8, 'text-anchor': 'end', class: 'tick', 'font-size': '14', 'font-weight': 'bold' }, svg);
   xl.textContent = 'x';
   const yl = el('text', { x: OX + 8, y: PLOT.y + 14, class: 'tick', 'font-size': '14', 'font-weight': 'bold' }, svg);
@@ -949,6 +961,8 @@ window.MathePuzzle = {
   taskTips: taskTips,
   yAxisBehaviorText: yAxisBehaviorText,
   lowestTerm: lowestTerm,
+  computeView: computeView,
+  loadTask: t => { task = t; renderTask(); },
   get view() { return { YMIN: YMIN, YMAX: YMAX, SY: SY, OY: OY }; },
   stripAt: stripAt,
   zoneForPiece: zoneForPiece,
