@@ -16,6 +16,7 @@ Diese Sammlung enthält eigenständige browserbasierte Lernanwendungen für den 
 | Biquadratische Gleichungen | Substitution t = x² mit synchronisierten Graphen, Spur-Animation und Rechenweg | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Biquadratische_Gleichungen_Substitution.html) |
 | Vom Körper zur Welle | Abrollbild: Höhe eines gleichmäßig wandernden Punkts über den zurückgelegten Weg (Kreis, Quadrat, Raute, Ellipsen, Superellipse, Stern) | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Koerper_zur_Welle.html) |
 | Graphen-Puzzle | Zufällige Funktionsgraphen (Polynome bis Grad 4, auch biquadratisch) aus vorgegebenen Teilen zusammensetzen: Verhalten im Unendlichen, Bereich der y-Achse, Symmetrie – mit gestuften Tipps, Prüfen und Erklärung | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Graphen_Puzzle.html) |
+| Knickfrei, ruckfrei, zuckfrei | Anschlussfunktion an eine gegebene Funktion bauen und per Testfahrt erleben: Wagen auf der Freizeitpark-Bahn oder Auto auf der Autobahn – Prüfung von Stetigkeit, Knickfreiheit (f′), Ruckfreiheit (f″) und Zuckfreiheit (f‴) an der Nahtstelle | [App öffnen](https://schreeckkai.github.io/Mathe_Apps/Knickfrei_Ruckfrei.html) |
 
 ## Didaktische Idee
 

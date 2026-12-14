@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knickfrei, ruckfrei, zuckfrei</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        input[type=text], select {
+            background-color: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            width: 100%;
+        }
+        input[type=text]:focus, select:focus { outline: 2px solid #00e5ff; outline-offset: 1px; }
+        input.input-error { border-color: #f87171; outline: 2px solid #f87171; }
+        .variant-tab.active { background-color: #00e5ff; color: #0f172a; font-weight: 700; }
+        .btn {
+            background-color: #1e293b; border: 1px solid #334155; border-radius: 0.5rem;
+            padding: 0.45rem 0.9rem; font-size: 0.875rem; cursor: pointer; transition: background-color .15s;
+        }
+        .btn:hover { background-color: #334155; }
+        .btn-primary { background-color: #0e7490; border-color: #00e5ff; color: #fff; font-weight: 600; }
+        .btn-primary:hover { background-color: #155e75; }
+        .check-row { border: 1px solid #334155; border-radius: 0.5rem; padding: 0.5rem 0.75rem; background:#0f172a; }
+        .status-ok { color: #4ade80; }
+        .status-bad { color: #f87171; }
+    </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col font-sans">
+
+    <header class="p-4 bg-slate-800 border-b border-slate-700 shadow-md flex flex-wrap justify-between items-center gap-3 z-20">
+        <div>
+            <h1 class="text-xl md:text-2xl font-bold text-slate-100">Knickfrei – ruckfrei – zuckfrei</h1>
+            <p class="text-xs md:text-sm text-slate-400">Baue eine Anschlussfunktion, die ohne Knick, Ruck und Zuck an die gegebene Funktion anschließt.</p>
+        </div>
+        <div class="flex gap-2">
+            <button id="tab-bahn" class="variant-tab active px-4 py-2 rounded-lg border border-slate-600 text-sm">🚃 Freizeitpark-Bahn</button>
+            <button id="tab-auto" class="variant-tab px-4 py-2 rounded-lg border border-slate-600 text-sm">🚗 Autobahn</button>
+        </div>
+    </header>
+
+    <section class="p-4 bg-slate-800/60 border-b border-slate-700 grid gap-3 md:grid-cols-2 xl:grid-cols-4 items-end z-10">
+        <div>
+            <label class="block text-xs text-slate-400 mb-1">Szenario</label>
+            <select id="scenario"></select>
+        </div>
+        <div>
+            <label class="block text-xs text-slate-400 mb-1">Gegebene Funktion f(x) für x ≤ x₀</label>
+            <input type="text" id="input-f" spellcheck="false">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+            <div>
+                <label class="block text-xs text-slate-400 mb-1">Nahtstelle x₀</label>
+                <input type="text" id="input-x0" spellcheck="false">
+            </div>
+            <div>
+                <label class="block text-xs text-slate-400 mb-1">Anschluss g(x) für x &gt; x₀</label>
+                <input type="text" id="input-g" spellcheck="false">
+            </div>
+        </div>
+        <div class="flex flex-wrap gap-2 items-center">
+            <button id="btn-play" class="btn btn-primary">▶ Testfahrt</button>
+            <button id="btn-linear" class="btn" title="Gerade durch den Punkt (x₀ | f(x₀)) mit Steigung f′(x₀)">Knickfrei (Gerade)</button>
+            <button id="btn-taylor" class="btn" title="Taylor-Polynom 2. Grades an der Nahtstelle">Ruckfrei (Taylor)</button>
+            <label class="flex items-center gap-2 text-xs text-slate-300 ml-1">
+                <input type="checkbox" id="chk-deriv" class="accent-cyan-400"> f′ und f″ zeigen
+            </label>
+        </div>
+        <p id="parse-error" class="hidden text-red-400 text-xs xl:col-span-4"></p>
+    </section>
+
+    <main class="flex-grow flex flex-col lg:flex-row min-h-0">
+        <div class="relative flex-grow min-h-[320px]" id="canvas-container">
+            <canvas id="canvas" class="absolute inset-0 w-full h-full block"></canvas>
+            <div id="event-overlay" class="absolute top-3 left-1/2 -translate-x-1/2 text-center pointer-events-none font-bold text-lg md:text-2xl" style="text-shadow:0 2px 8px rgba(0,0,0,.9)"></div>
+        </div>
+        <aside class="w-full lg:w-96 bg-slate-800 border-t lg:border-t-0 lg:border-l border-slate-700 p-4 overflow-y-auto">
+            <h2 class="text-sm font-bold text-slate-300 mb-2">Prüfung an der Nahtstelle <span id="x0-label" class="text-cyan-300 font-mono"></span></h2>
+            <div id="checklist" class="flex flex-col gap-2 text-sm"></div>
+            <div class="mt-3 text-xs text-slate-400 leading-relaxed">
+                <p class="font-semibold text-slate-300 mb-1">Bedingungen an der Nahtstelle x₀:</p>
+                <p id="conditions" class="font-mono"></p>
+            </div>
+            <div id="messages" class="mt-3 flex flex-col gap-1 text-xs leading-relaxed"></div>
+            <p class="mt-4 text-[11px] text-slate-500">Erlaubte Zeichen: + − * / ^ ( ) x, Funktionen sin cos tan asin acos atan exp ln sqrt abs, Konstanten pi e. Terme wie <span class="font-mono">2x^2+3(x-1)</span> sind möglich.</p>
+        </aside>
+    </main>
+
+    <script>
+    'use strict';
+
+    // ---------- Funktionsparser ----------
+    const FUNCS = { sin:Math.sin, cos:Math.cos, tan:Math.tan, asin:Math.asin, acos:Math.acos, atan:Math.atan, exp:Math.exp, ln:Math.log, log:Math.log10, sqrt:Math.sqrt, abs:Math.abs };
+
+    function tokenize(src) {
+        src = src.replace(/,/g, '.').replace(/\s+/g, '').replace(/−/g, '-').replace(/·/g, '*');
+        if (!src) throw new Error('Term ist leer.');
+        const raw = [];
+        let i = 0;
+        while (i < src.length) {
+            const c = src[i];
+            if (/[0-9.]/.test(c)) {
+                let j = i;
+                while (j < src.length && /[0-9.]/.test(src[j])) j++;
+                const v = parseFloat(src.slice(i, j));
+                if (isNaN(v)) throw new Error('Ungültige Zahl in „' + src.slice(i, j) + '“.');
+                raw.push({ t: 'num', v });
+                i = j;
+            } else if (/[a-zA-Z]/.test(c)) {
+                let j = i;
+                while (j < src.length && /[a-zA-Z]/.test(src[j])) j++;
+                raw.push({ t: 'id', v: src.slice(i, j).toLowerCase() });
+                i = j;
+            } else if ('+-*/^()'.includes(c)) {
+                raw.push({ t: 'op', v: c });
+                i++;
+            } else {
+                throw new Error('Unerwartetes Zeichen „' + c + '“.');
+            }
+        }
+        const tokens = [];
+        for (let k = 0; k < raw.length; k++) {
+            const tok = raw[k];
+            if (k > 0) {
+                const p = raw[k - 1];
+                const leftOk = p.t === 'num' || (p.t === 'id' && ['x', 'pi', 'e'].includes(p.v)) || (p.t === 'op' && p.v === ')');
+                const rightOk = tok.t === 'num' || tok.t === 'id' || (tok.t === 'op' && tok.v === '(');
+                if (leftOk && rightOk) tokens.push({ t: 'op', v: '*' });
+            }
+            tokens.push(tok);
+        }
+        return tokens;
+    }
+
+    function parseTerm(src) {
+        const tokens = tokenize(src);
+        let pos = 0;
+        const peek = () => tokens[pos];
+        const next = () => tokens[pos++];
+        function parseExpr() {
+            let node = parseTermLvl();
+            while (peek() && peek().t === 'op' && (peek().v === '+' || peek().v === '-')) {
+                const op = next().v, rhs = parseTermLvl(), l = node;
+                node = x => op === '+' ? l(x) + rhs(x) : l(x) - rhs(x);
+            }
+            return node;
+        }
+        function parseTermLvl() {
+            let node = parseFactor();
+            while (peek() && peek().t === 'op' && (peek().v === '*' || peek().v === '/')) {
+                const op = next().v, rhs = parseFactor(), l = node;
+                node = x => op === '*' ? l(x) * rhs(x) : l(x) / rhs(x);
+            }
+            return node;
+        }
+        function parseFactor() {
+            const base = parseUnary();
+            if (peek() && peek().t === 'op' && peek().v === '^') {
+                next();
+                const exp = parseFactor(), b = base;
+                return x => Math.pow(b(x), exp(x));
+            }
+            return base;
+        }
+        function parseUnary() {
+            if (peek() && peek().t === 'op' && (peek().v === '-' || peek().v === '+')) {
+                const op = next().v, operand = parseUnary();
+                return x => op === '-' ? -operand(x) : operand(x);
+            }
+            return parsePrimary();
+        }
+        function parsePrimary() {
+            const tok = next();
+            if (!tok) throw new Error('Unerwartetes Ende des Terms.');
+            if (tok.t === 'num') { const v = tok.v; return () => v; }
+            if (tok.t === 'id') {
+                if (tok.v === 'x') return x => x;
+                if (tok.v === 'pi') return () => Math.PI;
+                if (tok.v === 'e') return () => Math.E;
+                const fn = FUNCS[tok.v];
+                if (fn) {
+                    if (!peek() || peek().t !== 'op' || peek().v !== '(') throw new Error(tok.v + '(...) mit Klammern erwartet.');
+                    next();
+                    const arg = parseExpr();
+                    if (!peek() || peek().t !== 'op' || peek().v !== ')') throw new Error("')' erwartet nach " + tok.v + '(...');
+                    next();
+                    return x => fn(arg(x));
+                }
+                throw new Error('Unbekannte Variable „' + tok.v + '“ (nur x, pi, e erlaubt).');
+            }
+            if (tok.t === 'op' && tok.v === '(') {
+                const e = parseExpr();
+                if (!peek() || peek().t !== 'op' || peek().v !== ')') throw new Error("')' erwartet.");
+                next();
+                return e;
+            }
+            throw new Error('Unerwartetes Symbol „' + tok.v + '“.');
+        }
+        const f = parseExpr();
+        if (pos < tokens.length) throw new Error('Unerwartetes Symbol „' + tokens[pos].v + '“ am Ende.');
+        return f;
+    }
+
+    // ---------- Numerische Ableitungen ----------
+    function safe(f, x) { try { const v = f(x); return Number.isFinite(v) ? v : NaN; } catch (e) { return NaN; } }
+    function d1(f, x) { const h = 1e-4; return (safe(f, x + h) - safe(f, x - h)) / (2 * h); }
+    function d2(f, x) { const h = 1e-3; const a = safe(f, x + h), b = safe(f, x), c = safe(f, x - h); return (a - 2 * b + c) / (h * h); }
+    function d3(f, x) { const h = 2e-3; return (safe(f, x + 2 * h) - 2 * safe(f, x + h) + 2 * safe(f, x - h) - safe(f, x - 2 * h)) / (2 * h * h * h); }
+
+    const fmt = (n, digits = 3) => !Number.isFinite(n) ? '–' : n.toLocaleString('de-DE', { maximumFractionDigits: digits });
+    const fmtTerm = n => Number.isFinite(n) ? String(Math.round(n * 1e6) / 1e6) : '0';
+
+    // ---------- Zustand ----------
+    const SCENARIOS = [
+        { name: 'Szenario 1 – Gerade', f: '0.4x + 1', x0: '2', g: 'x^2' },
+        { name: 'Szenario 2 – Parabel', f: '0.25x^2 - 0.5x + 2', x0: '2', g: '2x - 1' },
+        { name: 'Szenario 3 – Sinuskurve', f: 'sin(x) + 1', x0: '2', g: '0.5x + 2' },
+        { name: 'Freier Modus', f: 'x^2/4', x0: '1.5', g: 'x + 0.5' }
+    ];
+
+    const state = {
+        variant: 'bahn',
+        f: null, g: null, x0: 2,
+        showDeriv: false,
+        anim: null,
+        effects: { shakeUntil: 0, ruckUntil: 0, flashUntil: 0, flashText: '' },
+        checks: null
+    };
+
+    const $ = id => document.getElementById(id);
+    const canvas = $('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // ---------- Szenarien & Eingaben ----------
+    function fillScenario(i) {
+        const s = SCENARIOS[i];
+        $('input-f').value = s.f;
+        $('input-x0').value = s.x0;
+        $('input-g').value = s.g;
+    }
+
+    function readInputs() {
+        $('parse-error').classList.add('hidden');
+        $('input-f').classList.remove('input-error');
+        $('input-g').classList.remove('input-error');
+        $('input-x0').classList.remove('input-error');
+        try {
+            state.f = parseTerm($('input-f').value);
+        } catch (e) {
+            $('input-f').classList.add('input-error');
+            throw new Error('f(x): ' + e.message);
+        }
+        try {
+            state.g = parseTerm($('input-g').value);
+        } catch (e) {
+            $('input-g').classList.add('input-error');
+            throw new Error('g(x): ' + e.message);
+        }
+        const x0 = parseFloat(String($('input-x0').value).replace(',', '.'));
+        if (!Number.isFinite(x0)) {
+            $('input-x0').classList.add('input-error');
+            throw new Error('x₀: Bitte eine Zahl eingeben.');
+        }
+        state.x0 = x0;
+        evaluate();
+        draw(performance.now());
+    }
+
+    function debouncedRead() {
+        clearTimeout(readInputs._t);
+        readInputs._t = setTimeout(() => { try { readInputs(); } catch (e) { $('parse-error').textContent = e.message; $('parse-error').classList.remove('hidden'); } }, 250);
+    }
+
+    // ---------- Prüfung an der Nahtstelle ----------
+    const LEVELS = [
+        { name: 'Stetig', sub: 'kein Sprung in f', base: 0.03, d: (f, x) => safe(f, x) },
+        { name: 'Knickfrei', sub: 'f′ stetig', base: 0.08, d: d1 },
+        { name: 'Ruckfrei', sub: 'f″ stetig', base: 0.25, d: d2 },
+        { name: 'Zuckfrei', sub: 'f‴ stetig', base: 0.8, d: d3 }
+    ];
+
+    function evaluate() {
+        const { f, g, x0 } = state;
+        const rows = LEVELS.map((lv, k) => {
+            const left = lv.d(f, x0), right = lv.d(g, x0);
+            const tol = lv.base * (1 + Math.abs(left) + Math.abs(right));
+            const ok = Number.isFinite(left) && Number.isFinite(right) && Math.abs(left - right) <= tol;
+            return { k, name: lv.name, sub: lv.sub, left, right, ok };
+        });
+        state.checks = rows;
+        renderChecklist(rows);
+        renderConditions(rows);
+        renderMessages(rows);
+    }
+
+    function renderChecklist(rows) {
+        $('x0-label').textContent = 'x₀ = ' + fmt(state.x0, 2);
+        const icons = ['🕳️', '📐', '🎢', '🌀'];
+        $('checklist').innerHTML = rows.map(r => `
+            <div class="check-row">
+                <div class="flex justify-between items-center">
+                    <span>${icons[r.k]} <b>${r.name}</b> <span class="text-slate-400 text-xs">(${r.sub})</span></span>
+                    <span class="font-bold ${r.ok ? 'status-ok' : 'status-bad'}">${r.ok ? '✓' : '✗'}</span>
+                </div>
+                <div class="text-xs text-slate-400 mt-1 font-mono">f-Seite: ${fmt(r.left)} &nbsp;|&nbsp; g-Seite: ${fmt(r.right)}</div>
+            </div>`).join('');
+    }
+
+    function renderConditions(rows) {
+        const x0 = state.x0;
+        $('conditions').textContent =
+            'g(' + fmt(x0, 2) + ') = ' + fmt(rows[0].left) + ',  ' +
+            'g′(' + fmt(x0, 2) + ') = ' + fmt(rows[1].left) + ',  ' +
+            'g″(' + fmt(x0, 2) + ') = ' + fmt(rows[2].left) + ',  ' +
+            'g‴(' + fmt(x0, 2) + ') = ' + fmt(rows[3].left);
+    }
+
+    function renderMessages(rows) {
+        const isBahn = state.variant === 'bahn';
+        const msgs = [];
+        if (!rows[0].ok) msgs.push({ bad: true, text: '✗ Sprung in f: ' + (isBahn ? 'Der Wagen fällt bzw. fliegt an der Nahtstelle.' : 'Das Auto hebt ab oder kracht auf die Straße.') + ' (' + fmt(rows[0].left) + ' → ' + fmt(rows[0].right) + ')' });
+        if (rows[0].ok && !rows[1].ok) msgs.push({ bad: true, text: '✗ Knick: f′ springt von ' + fmt(rows[1].left) + ' auf ' + fmt(rows[1].right) + '. ' + (isBahn ? 'Der Wagen stößt gegen die Schiene.' : 'Das Auto schleudert aus der Spur.') });
+        if (rows[1].ok && !rows[2].ok) msgs.push({ bad: true, text: '⚠ Ruck: f″ springt von ' + fmt(rows[2].left) + ' auf ' + fmt(rows[2].right) + '. ' + (isBahn ? 'Der Wagen schüttelt – die Federung arbeitet.' : 'Die Insassen spüren einen Ruck.') });
+        if (rows[2].ok && !rows[3].ok) msgs.push({ bad: true, text: '⚠ Zuck: f‴ springt von ' + fmt(rows[3].left) + ' auf ' + fmt(rows[3].right) + ' – für den Komfort relevant, hier kaum sichtbar.' });
+        if (rows[3].ok) msgs.push({ bad: false, text: '✓ Perfekt: stetig, knickfrei, ruckfrei AND zuckfrei! ' + (isBahn ? 'Der Wagen gleitet lautlos über die Nahtstelle.' : 'Das Auto fährt wie auf einer einzigen Straße.') });
+        else if (rows[2].ok) msgs.push({ bad: false, text: '✓ Ruckfrei: kein spürbarer Stoß an der Nahtstelle.' });
+        else if (rows[1].ok) msgs.push({ bad: false, text: '✓ Knickfrei: die Richtung stimmt, aber es ruckt noch.' });
+        else if (rows[0].ok) msgs.push({ bad: true, text: '✗ Nur stetig: es gibt noch einen sichtbaren Knick.' });
+        $('messages').innerHTML = msgs.map(m => `<p class="${m.bad ? 'text-red-300' : 'text-green-300'}">${m.text}</p>`).join('');
+    }
+
+    // ---------- Canvas ----------
+    function h(x) { return x <= state.x0 ? safe(state.f, x) : safe(state.g, x); }
+    function hp(x) { return x <= state.x0 ? d1(state.f, x) : d1(state.g, x); }
+
+    let view = { xMin: -4, xMax: 8, yMin: -2, yMax: 6 };
+    const HALF = 6;
+
+    function computeView() {
+        const x0 = state.x0;
+        let yMin = Infinity, yMax = -Infinity;
+        for (let x = x0 - HALF; x <= x0 + HALF; x += 0.05) {
+            const y = h(x);
+            if (Number.isFinite(y)) { yMin = Math.min(yMin, y); yMax = Math.max(yMax, y); }
+        }
+        if (!Number.isFinite(yMin)) { yMin = -1; yMax = 1; }
+        const pad = Math.max(1, (yMax - yMin) * 0.25);
+        view = { xMin: x0 - HALF, xMax: x0 + HALF, yMin: yMin - pad, yMax: yMax + pad };
+    }
+
+    function resize() {
+        const r = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, r.width * dpr);
+        canvas.height = Math.max(1, r.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        draw(performance.now());
+    }
+
+    function sx(x) { const w = canvas.getBoundingClientRect().width; return (x - view.xMin) / (view.xMax - view.xMin) * w; }
+    function sy(y) { const hgt = canvas.getBoundingClientRect().height; return hgt - (y - view.yMin) / (view.yMax - view.yMin) * hgt; }
+
+    function plotPath(fn, xFrom, xTo, style, width, dash) {
+        ctx.strokeStyle = style;
+        ctx.lineWidth = width;
+        ctx.setLineDash(dash || []);
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        let started = false;
+        for (let x = xFrom; x <= xTo; x += 0.02) {
+            const y = fn(x);
+            if (!Number.isFinite(y)) { started = false; continue; }
+            const px = sx(x), py = sy(y);
+            if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+    }
+
+    function drawGrid() {
+        const w = canvas.getBoundingClientRect().width, hgt = canvas.getBoundingClientRect().height;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, w, hgt);
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+        ctx.fillStyle = '#64748b';
+        ctx.font = '11px ui-monospace, monospace';
+        for (let x = Math.ceil(view.xMin); x <= Math.floor(view.xMax); x++) {
+            ctx.beginPath(); ctx.moveTo(sx(x), 0); ctx.lineTo(sx(x), hgt); ctx.stroke();
+            ctx.fillText(fmt(x, 0), sx(x) + 3, sy(0) + 14);
+        }
+        for (let y = Math.ceil(view.yMin); y <= Math.floor(view.yMax); y++) {
+            ctx.beginPath(); ctx.moveTo(0, sy(y)); ctx.lineTo(w, sy(y)); ctx.stroke();
+            ctx.fillText(fmt(y, 0), sx(0) + 4, sy(y) - 4);
+        }
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(sx(0), 0); ctx.lineTo(sx(0), hgt); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, sy(0)); ctx.lineTo(w, sy(0)); ctx.stroke();
+    }
+
+    function drawTrack() {
+        const x0 = state.x0;
+        if (state.variant === 'bahn') {
+            plotPath(h, view.xMin, x0 + 0.001, '#3f3f46', 16);
+            plotPath(h, x0, view.xMax, '#3f3f46', 16);
+            // Schwellen
+            ctx.strokeStyle = '#57534e';
+            ctx.lineWidth = 3;
+            for (let x = view.xMin; x <= view.xMax; x += 0.4) {
+                const yA = h(x - 0.05), yB = h(x + 0.05), y = h(x);
+                if (!Number.isFinite(y) || !Number.isFinite(yA) || !Number.isFinite(yB)) continue;
+                const px = sx(x), py = sy(y);
+                let tx = sx(x + 0.05) - sx(x - 0.05), ty = sy(yB) - sy(yA);
+                const len = Math.hypot(tx, ty) || 1;
+                tx /= len; ty /= len;
+                ctx.beginPath();
+                ctx.moveTo(px + ty * 9, py - tx * 9);
+                ctx.lineTo(px - ty * 9, py + tx * 9);
+                ctx.stroke();
+            }
+            plotPath(h, view.xMin, x0 + 0.001, '#00e5ff', 4);
+            plotPath(h, x0, view.xMax, '#f472b6', 4);
+            // Schienen-Stahl
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1.5;
+        } else {
+            plotPath(h, view.xMin, x0 + 0.001, '#475569', 18);
+            plotPath(h, x0, view.xMax, '#475569', 18);
+            plotPath(h, view.xMin, x0 + 0.001, '#00e5ff', 3);
+            plotPath(h, x0, view.xMax, '#f472b6', 3);
+            // Leitlinie
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([10, 8]);
+            ctx.beginPath();
+            let started = false;
+            for (let x = view.xMin; x <= view.xMax; x += 0.05) {
+                const y = h(x);
+                if (!Number.isFinite(y)) { started = false; continue; }
+                if (!started) { ctx.moveTo(sx(x), sy(y)); started = true; } else ctx.lineTo(sx(x), sy(y));
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+    }
+
+    function drawDerivatives() {
+        if (!state.showDeriv) return;
+        const x0 = state.x0;
+        plotPath(x => d1(state.f, x), view.xMin, x0, 'rgba(74,222,128,.8)', 1.5, [6, 4]);
+        plotPath(x => d1(state.g, x), x0, view.xMax, 'rgba(74,222,128,.8)', 1.5, [6, 4]);
+        plotPath(x => d2(state.f, x), view.xMin, x0, 'rgba(251,191,36,.8)', 1.5, [2, 3]);
+        plotPath(x => d2(state.g, x), x0, view.xMax, 'rgba(251,191,36,.8)', 1.5, [2, 3]);
+    }
+
+    function drawSeam() {
+        const x0 = state.x0;
+        const yL = safe(state.f, x0), yR = safe(state.g, x0);
+        ctx.strokeStyle = 'rgba(248,250,252,.5)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath(); ctx.moveTo(sx(x0), 0); ctx.lineTo(sx(x0), canvas.getBoundingClientRect().height); ctx.stroke();
+        ctx.setLineDash([]);
+        if (Number.isFinite(yL)) { ctx.fillStyle = '#00e5ff'; ctx.beginPath(); ctx.arc(sx(x0), sy(yL), 5, 0, 7); ctx.fill(); }
+        if (Number.isFinite(yR)) { ctx.fillStyle = '#f472b6'; ctx.beginPath(); ctx.arc(sx(x0), sy(yR), 5, 0, 7); ctx.fill(); }
+        if (Number.isFinite(yL) && Number.isFinite(yR) && Math.abs(yL - yR) > 0.03 * (1 + Math.abs(yL))) {
+            ctx.strokeStyle = '#f87171';
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath(); ctx.moveTo(sx(x0), sy(yL)); ctx.lineTo(sx(x0), sy(yR)); ctx.stroke();
+            ctx.setLineDash([]);
+        }
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px ui-monospace, monospace';
+        ctx.fillText('Nahtstelle x₀ = ' + fmt(x0, 2), sx(x0) + 8, 16);
+    }
+
+    function drawVehicle(px, py, angle, jolt) {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(-angle + (jolt || 0));
+        const s = 1; // Skalierung in px
+        if (state.variant === 'bahn') {
+            // Wagenkasten
+            ctx.fillStyle = '#f59e0b';
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(-14 * s, -22 * s, 28 * s, 14 * s, 3);
+            ctx.fill(); ctx.stroke();
+            // Ladung
+            ctx.fillStyle = '#00e5ff';
+            ctx.beginPath(); ctx.arc(-5 * s, -24 * s, 4, 0, 7); ctx.fill();
+            ctx.fillStyle = '#f472b6';
+            ctx.beginPath(); ctx.arc(5 * s, -24 * s, 4, 0, 7); ctx.fill();
+            // Räder
+            ctx.fillStyle = '#0f172a';
+            ctx.strokeStyle = '#94a3b8';
+            ctx.beginPath(); ctx.arc(-8 * s, -6 * s, 4.5, 0, 7); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.arc(8 * s, -6 * s, 4.5, 0, 7); ctx.fill(); ctx.stroke();
+        } else {
+            // Auto
+            ctx.fillStyle = '#ef4444';
+            ctx.strokeStyle = '#7f1d1d';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(-16 * s, -16 * s, 32 * s, 10 * s, 4);
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.roundRect(-9 * s, -23 * s, 18 * s, 9 * s, 3);
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#bae6fd';
+            ctx.beginPath(); ctx.roundRect(-7 * s, -21.5 * s, 6 * s, 6 * s, 1.5); ctx.fill();
+            ctx.beginPath(); ctx.roundRect(1 * s, -21.5 * s, 6 * s, 6 * s, 1.5); ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.strokeStyle = '#94a3b8';
+            ctx.beginPath(); ctx.arc(-9 * s, -5 * s, 4.5, 0, 7); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.arc(9 * s, -5 * s, 4.5, 0, 7); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    function draw(now) {
+        if (!state.f || !state.g) return;
+        computeView();
+        drawGrid();
+        drawDerivatives();
+        drawTrack();
+        drawSeam();
+
+        // Effekte (Screen-Shake etc.)
+        const eff = state.effects;
+        let shakeX = 0, shakeY = 0, jolt = 0;
+        if (now < eff.shakeUntil) {
+            const amp = Math.min(10, (eff.shakeUntil - now) / 40);
+            shakeX = (Math.random() - 0.5) * amp;
+            shakeY = (Math.random() - 0.5) * amp;
+        }
+        if (now < eff.ruckUntil) {
+            jolt = Math.sin(now / 18) * 0.06 * Math.min(1, (eff.ruckUntil - now) / 300);
+        }
+        ctx.save();
+        ctx.translate(shakeX, shakeY);
+
+        // Fahrzeug
+        let vx, vy, va;
+        if (state.anim) {
+            const a = state.anim;
+            const t = Math.min(1, (now - a.start) / a.duration);
+            const x = a.from + (a.to - a.from) * t;
+            vx = x; vy = h(x); va = Math.atan(hp(x));
+            if (!a.crossed && x >= state.x0) {
+                a.crossed = true;
+                const rows = state.checks;
+                if (rows && !rows[0].ok) { eff.flashUntil = now + 900; eff.flashText = 'SPRUNG!'; }
+                if (rows && rows[0].ok && !rows[1].ok) { eff.shakeUntil = now + 700; eff.flashUntil = now + 700; eff.flashText = 'KNICK!'; }
+                if (rows && rows[1].ok && !rows[2].ok) { eff.ruckUntil = now + 900; eff.flashUntil = now + 500; eff.flashText = 'RUCK!'; }
+            }
+            if (t >= 1) { state.anim = null; }
+        } else {
+            vx = state.x0 - HALF + 0.7; vy = h(vx); va = Math.atan(hp(vx));
+        }
+        if (Number.isFinite(vy)) drawVehicle(sx(vx), sy(vy), va, jolt);
+        ctx.restore();
+
+        // Flash-Overlay
+        if (now < eff.flashUntil) {
+            $('event-overlay').textContent = eff.flashText;
+            $('event-overlay').style.color = '#f87171';
+        } else {
+            $('event-overlay').textContent = '';
+        }
+    }
+
+    function animate() {
+        if (!state.f || !state.g) return;
+        state.anim = { start: performance.now(), duration: 4500, from: state.x0 - HALF + 0.4, to: state.x0 + HALF - 0.4, crossed: false };
+        state.effects.shakeUntil = 0; state.effects.ruckUntil = 0; state.effects.flashUntil = 0;
+        const loop = now => {
+            draw(now);
+            if (state.anim) requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+    }
+
+    // ---------- UI-Events ----------
+    function setVariant(v) {
+        state.variant = v;
+        $('tab-bahn').classList.toggle('active', v === 'bahn');
+        $('tab-auto').classList.toggle('active', v === 'auto');
+        if (state.checks) renderMessages(state.checks);
+        draw(performance.now());
+    }
+
+    $('tab-bahn').addEventListener('click', () => setVariant('bahn'));
+    $('tab-auto').addEventListener('click', () => setVariant('auto'));
+    $('btn-play').addEventListener('click', animate);
+    $('chk-deriv').addEventListener('change', e => { state.showDeriv = e.target.checked; draw(performance.now()); });
+    ['input-f', 'input-g', 'input-x0'].forEach(id => $(id).addEventListener('input', debouncedRead));
+
+    $('scenario').innerHTML = SCENARIOS.map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
+    $('scenario').addEventListener('change', e => { fillScenario(+e.target.value); readInputs(); });
+
+    $('btn-linear').addEventListener('click', () => {
+        const f0 = safe(state.f, state.x0), fp = d1(state.f, state.x0);
+        if (!Number.isFinite(f0) || !Number.isFinite(fp)) return;
+        $('input-g').value = fmtTerm(f0) + ' + (' + fmtTerm(fp) + ')*(x - (' + fmtTerm(state.x0) + '))';
+        readInputs();
+    });
+    $('btn-taylor').addEventListener('click', () => {
+        const f0 = safe(state.f, state.x0), fp = d1(state.f, state.x0), fpp = d2(state.f, state.x0);
+        if (!Number.isFinite(f0) || !Number.isFinite(fp) || !Number.isFinite(fpp)) return;
+        const a = fmtTerm(fpp / 2);
+        $('input-g').value = fmtTerm(f0) + ' + (' + fmtTerm(fp) + ')*(x - (' + fmtTerm(state.x0) + ')) + (' + a + ')*(x - (' + fmtTerm(state.x0) + '))^2';
+        readInputs();
+    });
+
+    window.addEventListener('resize', resize);
+
+    // ---------- Start ----------
+    fillScenario(0);
+    readInputs();
+    resize();
+    </script>
+</body>
+</html>
